@@ -1,0 +1,310 @@
+import { useRef, useEffect, useState, ReactNode } from "react";
+import {
+  X,
+  ChevronLeft,
+  ChevronRight,
+  Minus,
+  Plus,
+  Heart,
+  Star,
+  ArrowRight,
+} from "lucide-react";
+import Image from "next/image";
+import {
+  type Stay,
+  type Range,
+  price,
+  dateKey,
+  plusDays,
+  overlaps,
+  pretty,
+} from "@/lib/stays";
+
+export function Sheet({
+  children,
+  close,
+  title,
+}: {
+  children: ReactNode;
+  close: () => void;
+  title: string;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const el = ref.current!;
+    el.showModal();
+    return () => el.close();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      aria-label={title}
+      onCancel={close}
+      onClick={(e) => {
+        if (e.target === ref.current) close();
+      }}
+    >
+      <div className="sheet">
+        <div className="line">
+          <h2>{title}</h2>
+          <button aria-label="Close" className="round" onClick={close}>
+            <X />
+          </button>
+        </div>
+        {children}
+      </div>
+    </dialog>
+  );
+}
+
+export function Guests({
+  value,
+  max,
+  set,
+}: {
+  value: number;
+  max: number;
+  set: (n: number) => void;
+}) {
+  return (
+    <div className="line guests">
+      <strong>Guests</strong>
+      <div className="row">
+        <button
+          aria-label="Remove guest"
+          disabled={value <= 1}
+          className="round"
+          onClick={() => set(value - 1)}
+        >
+          <Minus />
+        </button>
+        {value}
+        <button
+          aria-label="Add guest"
+          disabled={value >= max}
+          className="round"
+          onClick={() => set(value + 1)}
+        >
+          <Plus />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function Dates({
+  value,
+  set,
+  blocks,
+  long,
+}: {
+  value: Range;
+  set: (v: Range) => void;
+  blocks: Range[];
+  long: boolean;
+}) {
+  const today = dateKey();
+  const [month, change] = useState(0);
+  const [start, end] = value;
+  const first = new Date(today.slice(0, 7) + "-01T12:00:00Z");
+  first.setUTCMonth(first.getUTCMonth() + month);
+  const lead = (first.getUTCDay() + 6) % 7;
+  const last = new Date(
+    Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0),
+  ).getUTCDate();
+  return (
+    <>
+      <div className="line">
+        <button
+          className="round"
+          aria-label="Previous month"
+          disabled={!month}
+          onClick={() => change(month - 1)}
+        >
+          <ChevronLeft />
+        </button>
+        <strong>
+          {first.toLocaleDateString("en-GB", {
+            month: "long",
+            year: "numeric",
+          })}
+        </strong>
+        <button
+          className="round"
+          aria-label="Next month"
+          onClick={() => change(month + 1)}
+        >
+          <ChevronRight />
+        </button>
+      </div>
+      <div className="days">
+        {"MTWTFSS".split("").map((v, i) => (
+          <small key={i}>{v}</small>
+        ))}
+        {Array.from({ length: lead }, (_, i) => (
+          <span key={i} />
+        ))}
+        {Array.from({ length: last }, (_, i) => {
+          const day = plusDays(dateKey(first), i);
+          const finish = start && !end && day > start;
+          const unavailable =
+            day < today ||
+            (finish
+              ? overlaps(blocks, start, day) ||
+                (long && day < plusDays(start, 28))
+              : overlaps(blocks, day, plusDays(day, 1)));
+          return (
+            <button
+              aria-label={day}
+              key={day}
+              disabled={unavailable}
+              className={
+                day === start || day === end
+                  ? "chosen"
+                  : day > start && day < end
+                    ? "between"
+                    : ""
+              }
+              onClick={() => set(finish ? [start, day] : [day, ""])}
+            >
+              {i + 1}
+            </button>
+          );
+        })}
+      </div>
+      <div className="line">
+        <span>
+          {start ? pretty(start) : "Check-in"} ·{" "}
+          {end ? pretty(end) : long ? "28 nights minimum" : "Check-out"}
+        </span>
+        <button className="link" onClick={() => set(["", ""])}>
+          Clear dates
+        </button>
+      </div>
+    </>
+  );
+}
+
+export function Photo({
+  id,
+  alt,
+  large = false,
+}: {
+  id: number | string;
+  alt: string;
+  large?: boolean;
+}) {
+  return (
+    <Image
+      src={typeof id === "string" ? id : "/stays/" + id + ".jpg"}
+      alt={alt}
+      fill
+      unoptimized
+      priority={large}
+      draggable={false}
+    />
+  );
+}
+
+export type CardActions = {
+  long: boolean;
+  saved: number[];
+  toggle: (n: number) => void;
+};
+export function Card({
+  stay: s,
+  long,
+  saved,
+  toggle,
+}: CardActions & { stay: Stay }) {
+  const on = saved.includes(s.id);
+  return (
+    <article className="card">
+      <a href={"#stay/" + s.id}>
+        <div className="pic">
+          <Photo id={s.photo} alt={s.name} />
+          {s.rating >= 4.96 && <span className="badge">Guest favourite</span>}
+        </div>
+        <strong>{s.name}</strong>
+        <div className="meta">
+          {price(s, long)}{" "}
+          {s.rating > 0 && (
+            <>
+              · <Star size={11} fill="currentColor" />
+              {s.rating}
+            </>
+          )}
+        </div>
+      </a>
+      <button
+        aria-label={(on ? "Unsave " : "Save ") + s.name}
+        aria-pressed={on}
+        className="heart"
+        onClick={() => toggle(s.id)}
+      >
+        <Heart fill={on ? "#e43759" : "#0007"} strokeWidth={1.7} />
+      </button>
+    </article>
+  );
+}
+
+export function Rail({
+  title,
+  items,
+  open,
+  ...actions
+}: CardActions & { title: string; items: Stay[]; open: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [edge, update] = useState([true, false]);
+  useEffect(() => {
+    const el = ref.current!;
+    const check = () =>
+      update([
+        el.scrollLeft < 2,
+        el.scrollLeft + el.clientWidth >= el.scrollWidth - 2,
+      ]);
+    const o = new ResizeObserver(check);
+    o.observe(el);
+    el.addEventListener("scroll", check);
+    return () => {
+      o.disconnect();
+      el.removeEventListener("scroll", check);
+    };
+  }, [items.length]);
+  return (
+    <section className="rail">
+      <div className="line">
+        <h2>
+          <button className="title" onClick={open}>
+            {title}
+            <span className="round">
+              <ArrowRight />
+            </span>
+          </button>
+        </h2>
+        <div className="arrows">
+          {[ChevronLeft, ChevronRight].map((Icon, i) => (
+            <button
+              key={i}
+              className="round"
+              aria-label={(i ? "Next " : "Previous ") + title}
+              disabled={edge[i]}
+              onClick={() =>
+                ref.current!.scrollBy({
+                  left: ref.current!.clientWidth * (i ? 1 : -1),
+                })
+              }
+            >
+              <Icon />
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="track" ref={ref}>
+        {items.map((s) => (
+          <Card key={s.id} stay={s} {...actions} />
+        ))}
+      </div>
+    </section>
+  );
+}

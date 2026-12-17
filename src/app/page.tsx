@@ -1,0 +1,1001 @@
+"use client";
+import { useState, useEffect, useSyncExternalStore } from "react";
+import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
+import {
+  Search,
+  Heart,
+  Menu,
+  CircleUserRound,
+  MapPin,
+  BriefcaseBusiness,
+  ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
+  Wifi,
+  Car,
+  Utensils,
+  Share,
+  LayoutGrid,
+  Star,
+  MessageCircle,
+  Compass,
+  Navigation,
+  Map as MapIcon,
+  Check,
+  ArrowUpRight,
+} from "lucide-react";
+import { fetchCatalog } from "@/lib/listings";
+import { Art, Mini } from "./art";
+import { Card, Dates, Guests, Sheet, Rail, Photo } from "./controls";
+import {
+  stays as samples,
+  type Stay,
+  cities,
+  type Range,
+  price,
+  pretty,
+  overlaps,
+} from "@/lib/stays";
+
+const Locator = dynamic(() => import("./locator"), {
+  ssr: false,
+  loading: () => <div className="locator" />,
+});
+const subscribe = (fn: () => void) => {
+  window.addEventListener("hashchange", fn);
+  return () => window.removeEventListener("hashchange", fn);
+};
+type Request = {
+  id: number;
+  dates: Range;
+  guests: number;
+  status: "Pending" | "Confirmed" | "Declined";
+};
+type Data = {
+  saved: number[];
+  calendar: Record<number, Range[]>;
+  trips: Request[];
+};
+const initial: Data = { saved: [], calendar: {}, trips: [] };
+const tabs = ["Short stays", "Long stays", "Map view"];
+const count = (n: number, label: string) =>
+  n + " " + label + (n === 1 ? "" : "s");
+function navigate(next: string) {
+  window.location.hash = next;
+}
+const nav = [
+  ["Explore", "home", Search],
+  ["Saved", "saved", Heart],
+  ["Trips", "trips", BriefcaseBusiness],
+  ["My Listings", "mylistings", CircleUserRound],
+] as const;
+const empty: Record<string, string> = {
+  saved: "Save a stay you love",
+  trips: "Where to next?",
+  mylistings: "List your first stay",
+  console: "You’re all caught up",
+  results: "No stays found",
+  map: "No stays found",
+  stay: "Stay not found",
+};
+const iso = (r: Range) =>
+  r[0] && r[1] ? pretty(r[0]) + " to " + pretty(r[1]) : "Add dates";
+const landmark: [number, number][] = [
+  [-1.2887, 36.8233],
+  [-4.293, 39.58],
+  [-0.717, 36.432],
+  [-4.062, 39.68],
+];
+
+export default function Home() {
+  const router = useRouter();
+  const route = useSyncExternalStore(
+    subscribe,
+    () => location.hash.slice(1) || "home",
+    () => "home",
+  );
+  const [view, num] = route.split("/");
+  const [catalog, setCatalog] = useState<Stay[]>([]);
+  const [loaded, ready] = useState(false);
+  const [offline, fail] = useState(false);
+  useEffect(() => {
+    let active = true;
+    async function refresh() {
+      try {
+        const data = await fetchCatalog();
+        if (active) {
+          setCatalog(data);
+          fail(false);
+        }
+      } catch {
+        if (active) fail(true);
+      } finally {
+        if (active) ready(true);
+      }
+    }
+    void refresh();
+    const timer = setInterval(refresh, 5 * 60 * 1000);
+    window.addEventListener("focus", refresh);
+    if (location.hash === "#mylistings") router.replace("/mylistings");
+    return () => {
+      active = false;
+      clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [router]);
+  const all = catalog.length ? catalog : samples;
+  const stay =
+    view === "stay" ? all.find((s) => s.id === Number(num)) : undefined;
+  const [data, update] = useState(initial);
+  const [monthlyMode, mode] = useState(false);
+  const long = stay
+    ? !stay.rate || (!!stay.monthly && monthlyMode)
+    : monthlyMode;
+  const stays = all.filter((s) => (long ? s.monthly : s.rate));
+  const destinations = catalog.length
+    ? [...new Set(stays.map((s) => s.city))]
+    : cities;
+  const [place, where] = useState("");
+  const [dates, when] = useState<Range>(["", ""]);
+  const [guests, who] = useState(1);
+  const [modal, show] = useState("");
+  const [photo, see] = useState(0);
+  const [compact, shrink] = useState(false);
+  const [notice, tell] = useState("");
+  useEffect(() => {
+    const scroll = () => shrink(window.scrollY > 124);
+    window.addEventListener("scroll", scroll);
+    const frame = requestAnimationFrame(() => {
+      try {
+        update(
+          JSON.parse(localStorage.getItem("sny-preview-v1") || "null") ??
+            initial,
+        );
+      } catch {}
+      scroll();
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", scroll);
+    };
+  }, []);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    const frame = requestAnimationFrame(() => {
+      show("");
+      tell("");
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [route]);
+  function save(patch: Partial<Data>) {
+    const next = { ...data, ...patch };
+    update(next);
+    try {
+      localStorage.setItem("sny-preview-v1", JSON.stringify(next));
+    } catch {
+      tell("Storage unavailable. Changes will last until reload.");
+    }
+  }
+  function go(next: string) {
+    if (next === "mylistings") {
+      router.push("/mylistings");
+      return;
+    }
+    show("");
+    navigate(next);
+    window.scrollTo(0, 0);
+  }
+  function reset() {
+    where("");
+    when(["", ""]);
+    who(1);
+    go("home");
+  }
+  function tab(i: number) {
+    if (i === 2) {
+      go("map");
+      return;
+    }
+    mode(i === 1);
+    reset();
+  }
+  const { saved, trips, calendar } = data;
+  const actions = {
+    long,
+    saved,
+    toggle: (id: number) =>
+      save({
+        saved: saved.includes(id)
+          ? saved.filter((n) => n !== id)
+          : [...saved, id],
+      }),
+  };
+  const blocked = (id: number): Range[] => [
+    ...(catalog.find((s) => s.id === id)?.blocks ?? calendar[id] ?? []),
+    ...trips
+      .filter((t) => t.id === id && t.status === "Confirmed")
+      .map((t) => t.dates),
+  ];
+  const results = (view === "saved" ? all : stays).filter((s) =>
+    view === "saved"
+      ? saved.includes(s.id)
+      : [s.area, s.city, s.kind, s.name].some((v) =>
+          v.toLowerCase().includes(place.trim().toLowerCase()),
+        ) &&
+        s.guests >= guests &&
+        (!dates[1] || !overlaps(blocked(s.id), ...dates)),
+  );
+  const heading =
+    view === "saved"
+      ? "Saved stays"
+      : view === "preview"
+        ? "Preview requests"
+        : view === "console"
+          ? "Console"
+          : view === "trips"
+            ? "My trips"
+            : (long ? "Long stays" : "Stays") + " in " + (place || "Kenya");
+  const browse = (city: string) => {
+    where(city);
+    when(["", ""]);
+    who(1);
+    go("results");
+  };
+  const open = (key: string) => {
+    tell("");
+    show(key);
+  };
+  const missing = (
+    <div className="empty">
+      <Art type={view} />
+      <h2>{empty[view] ?? "Page not found"}</h2>
+      <button className="primary" onClick={() => reset()}>
+        {view === "results" || view === "map"
+          ? "Clear filters"
+          : "Explore stays"}
+      </button>
+    </div>
+  );
+  const cardList = (
+    <div className="gridCards">
+      {results.map((s) => (
+        <Card key={s.id} stay={s} {...actions} />
+      ))}
+    </div>
+  );
+  const photos = stay
+    ? (stay.photos ?? [...new Set([stay.photo, 24, 25, 26, 28, 31, 30])])
+    : [];
+  const clash = stay && dates[1] && overlaps(blocked(stay.id), ...dates);
+  const summary = guests + " guest" + (guests > 1 ? "s" : "");
+  const message = stay
+    ? "Hi " +
+      stay.host +
+      ", is your " +
+      stay.name +
+      " available from " +
+      iso(dates) +
+      " for " +
+      summary +
+      "?"
+    : "";
+  const valid = !!dates[1] && !clash && guests <= (stay?.guests ?? 8);
+  const contact = () => open(valid ? "WhatsApp enquiry" : "Choose dates");
+  const detail = !!stay;
+  const booking = modal === "Choose dates" ? stay : undefined;
+  const small = compact || view !== "home";
+  const search = (
+    <button className="miniSearch" onClick={() => open("Find a stay")}>
+      <Search size={19} />
+      <span>{place || "Anywhere in Kenya"}</span>
+      <span>{dates[1] ? iso(dates) : "Anytime"}</span>
+      <span>{guests === 1 ? "Add guests" : summary}</span>
+    </button>
+  );
+  const categories = (
+    <nav>
+      {tabs.map((t, i) => (
+        <button
+          key={t}
+          className={(view === "map" ? 2 : Number(long)) === i ? "active" : ""}
+          onClick={() => tab(i)}
+        >
+          <Mini i={i} />
+          {t}
+        </button>
+      ))}
+    </nav>
+  );
+  const priceLine = stay && (
+    <div className="rate">
+      {price(stay, long).split(" / ")[0]}{" "}
+      <small>/ {long ? "month" : "night"}</small>
+    </div>
+  );
+  const book = stay && (
+    <>
+      <button className="datebox" onClick={() => open("Choose dates")}>
+        {["Check-in", "Check-out"].map((v, i) => (
+          <span key={v}>
+            <b>{v}</b>
+            {dates[i] ? pretty(dates[i]) : "Add date"}
+          </span>
+        ))}
+      </button>
+      <Guests value={guests} set={who} max={stay.guests} />
+      {clash && <p role="alert">These nights are taken</p>}
+      <button className="primary full" onClick={contact}>
+        <MessageCircle />
+        Enquire on WhatsApp
+      </button>
+      <small>Host confirmation required</small>
+    </>
+  );
+  const queue = trips
+    .map((t, i) => ({ ...t, index: i }))
+    .filter((t) => t.status === "Pending");
+  const inbox =
+    view === "trips" ? trips.map((t, index) => ({ ...t, index })) : queue;
+  function decide(index: number, status: Request["status"]) {
+    const t = trips[index];
+    if (status === "Confirmed" && overlaps(blocked(t.id), ...t.dates)) {
+      tell("Dates no longer available");
+      return;
+    }
+    save({
+      trips: trips.map((item, i) => (i === index ? { ...item, status } : item)),
+    });
+  }
+  return (
+    <>
+      <header className={small ? "small" : ""}>
+        <div className="top wrap">
+          <button
+            className="brand"
+            onClick={reset}
+            aria-label="StaysNearYou home"
+          >
+            <svg width="38" height="40" viewBox="0 0 38 42" fill="none">
+              <path
+                d="M19 39C13 33 3 24 3 17a16 16 0 0 1 32 0c0 7-10 16-16 22Z"
+                stroke="currentColor"
+                strokeWidth="3.4"
+              />
+              <path d="m10 17 9-8 9 8v8h-7v-6h-4v6h-7Z" fill="currentColor" />
+            </svg>
+            staysnearyou
+          </button>
+          {small ? search : categories}
+          <div className="row account">
+            <button onClick={() => go("mylistings")}>List your stay</button>
+            <button
+              className="round"
+              aria-label="My account"
+              onClick={() => open("My account")}
+            >
+              <CircleUserRound />
+            </button>
+            <button
+              className="round"
+              aria-label="Menu"
+              onClick={() => open("Menu")}
+            >
+              <Menu />
+            </button>
+          </div>
+        </div>
+        {!small && (
+          <div className="bar">
+            {[
+              ["Where", place || "Search destinations"],
+              ["When", iso(dates)],
+              ["Who", guests === 1 ? "Add guests" : summary],
+            ].map(([k, v]) => (
+              <button
+                key={k}
+                onClick={() =>
+                  open(
+                    k === "Where"
+                      ? "Find a stay"
+                      : k === "When"
+                        ? "Choose dates"
+                        : "Guests",
+                  )
+                }
+              >
+                <b>{k}</b>
+                <span>{v}</span>
+              </button>
+            ))}
+            <button
+              aria-label="Search"
+              className="searchBtn"
+              onClick={() => go("results")}
+            >
+              <Search size={19} />
+            </button>
+          </div>
+        )}
+        <div className="mobile">
+          {detail ? (
+            <div className="line">
+              <button
+                className="round"
+                aria-label="Back"
+                onClick={() => (history.length > 1 ? history.back() : reset())}
+              >
+                <ArrowLeft />
+              </button>
+              <div className="row">
+                <button aria-label="Share" onClick={() => open("Share stay")}>
+                  <Share />
+                </button>
+                <button
+                  aria-label="Save"
+                  onClick={() => actions.toggle(stay.id)}
+                >
+                  <Heart
+                    fill={saved.includes(stay.id) ? "currentColor" : "none"}
+                  />
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              {search}
+              {view === "home" && categories}
+            </>
+          )}
+        </div>
+      </header>
+      <main className={"wrap " + (detail ? "detail" : "")}>
+        {view === "home" ? (
+          <>
+            {" "}
+            {offline && (
+              <p role="alert">
+                Live stays are unavailable. Showing the last available
+                collection.
+              </p>
+            )}{" "}
+            {!destinations.length ? (
+              <div className="empty">
+                <Art type="results" />
+                <h2>No {long ? "monthly" : "nightly"} stays yet</h2>
+                <button className="primary" onClick={() => tab(long ? 0 : 1)}>
+                  Switch stays
+                </button>
+              </div>
+            ) : (
+              destinations.map((city, i) => (
+                <Rail
+                  key={city}
+                  title={
+                    long
+                      ? "Monthly stays in " + city
+                      : catalog.length
+                        ? "Stays in " + city
+                        : [
+                            "Popular homes in Nairobi",
+                            "Stay in Diani Beach",
+                            "Weekend stays in Naivasha",
+                            "Explore Mombasa",
+                          ][i]
+                  }
+                  items={stays.filter((s) => s.city === city)}
+                  open={() => browse(city)}
+                  {...actions}
+                />
+              ))
+            )}
+          </>
+        ) : view === "stay" && !loaded && !stay ? (
+          <div className="empty">
+            <Art type="mylistings" />
+            Loading stay…
+          </div>
+        ) : stay ? (
+          <>
+            <div className="crumb">
+              <button onClick={reset}>Kenya</button>
+              <ChevronRight />
+              <button onClick={() => browse(stay.city)}>{stay.city}</button>
+              <ChevronRight />
+              {stay.area}
+            </div>
+            <div className="line intro">
+              <div>
+                <h1>
+                  {stay.name}, {stay.city}
+                </h1>
+                <div className="row">
+                  <MapPin size={16} />
+                  {stay.area}, Kenya{" "}
+                  {stay.rating > 0 && (
+                    <>
+                      · <Star fill="currentColor" size={14} />
+                      {stay.rating}
+                    </>
+                  )}
+                </div>
+              </div>
+              <div className="row">
+                <button className="outline" onClick={() => open("Share stay")}>
+                  <Share />
+                  Share
+                </button>
+                <button
+                  className="outline"
+                  onClick={() => actions.toggle(stay.id)}
+                >
+                  <Heart
+                    fill={saved.includes(stay.id) ? "currentColor" : "none"}
+                  />
+                  {saved.includes(stay.id) ? "Saved" : "Save"}
+                </button>
+              </div>
+            </div>
+            <div className={"gallery photos-" + photos.length}>
+              {photos.slice(0, 5).map((p, i) => (
+                <button
+                  key={p}
+                  onClick={() => {
+                    see(i);
+                    open("Photos");
+                  }}
+                >
+                  <Photo
+                    id={p}
+                    large={!i}
+                    alt={stay.name + " photo " + (i + 1)}
+                  />
+                </button>
+              ))}
+              <button
+                className="outline all"
+                onClick={() => {
+                  see(0);
+                  open("Photos");
+                }}
+              >
+                <LayoutGrid />
+                Show all {photos.length} photos
+              </button>
+            </div>
+            <div className="columns">
+              <div>
+                <section>
+                  <h2>
+                    Entire {stay.kind.toLowerCase()} in {stay.area}
+                  </h2>
+                  {stay.guests} guests ·{" "}
+                  {count(stay.bedrooms ?? stay.guests / 2, "bedroom")} ·{" "}
+                  {count(stay.beds ?? stay.guests / 2, "bed")} ·{" "}
+                  {count(stay.baths ?? Math.ceil(stay.guests / 4), "bath")}
+                </section>
+                <section className="row">
+                  <span className="avatar">{stay.host[0]}</span>
+                  <div>
+                    <h3>Hosted by {stay.host}</h3>
+                    {!stay.photos && <small>Sample listing</small>}
+                  </div>
+                </section>
+                <section>
+                  <h2>About this place</h2>
+                  <p>
+                    {stay.description ?? (
+                      <>
+                        A private {stay.kind.toLowerCase()} in {stay.area} with
+                        a furnished kitchen, natural light and space for{" "}
+                        {stay.guests}.{" "}
+                        {stay.city === "Diani Beach"
+                          ? "Spend the morning by the water and come home for lunch."
+                          : stay.city === "Naivasha"
+                            ? "A quiet base for exploring the lake."
+                            : "Settle in with fast Wi-Fi and a dedicated workspace."}
+                      </>
+                    )}
+                  </p>
+                </section>
+                {!!(stay.amenities?.length ?? 1) && (
+                  <section>
+                    <h2>What this place offers</h2>
+                    <div className="amenities">
+                      {stay.amenities ? (
+                        stay.amenities.map((a) => (
+                          <span key={a}>
+                            <Check />
+                            {a}
+                          </span>
+                        ))
+                      ) : (
+                        <>
+                          <span>
+                            <Wifi />
+                            Wi-Fi
+                          </span>
+                          <span>
+                            <Car />
+                            Free parking
+                          </span>
+                          <span>
+                            <Utensils />
+                            Kitchen
+                          </span>
+                          <span>
+                            <BriefcaseBusiness />
+                            Workspace
+                          </span>
+                        </>
+                      )}
+                    </div>
+                  </section>
+                )}
+                {stay.rules !== "" && (
+                  <section>
+                    <h2>House rules</h2>
+                    {stay.rules ?? (
+                      <>
+                        Check-in after 2 pm · Check-out by 11 am
+                        <br />
+                        No parties or events
+                      </>
+                    )}
+                  </section>
+                )}
+                <section>
+                  <h2>Where you’ll be</h2>
+                  <p>
+                    {stay.area}, {stay.city}. Exact directions after
+                    confirmation.
+                  </p>
+                  <Locator items={[stay]} long={long} />
+                </section>
+              </div>
+              <aside id="booking">
+                {priceLine}
+                {book}
+              </aside>
+            </div>
+            {stays.some((s) => s.city === stay.city && s.id !== stay.id) && (
+              <Rail
+                title={"More places in " + stay.city}
+                open={() => browse(stay.city)}
+                items={stays.filter(
+                  (s) => s.city === stay.city && s.id !== stay.id,
+                )}
+                {...actions}
+              />
+            )}
+            <div className="mobileBook">
+              {priceLine}
+              <button className="primary" onClick={contact}>
+                {valid ? "WhatsApp" : "Check dates"}
+              </button>
+            </div>
+          </>
+        ) : ["map", "results", "saved"].includes(view) ? (
+          <>
+            <div className="line heading">
+              <h1>{heading}</h1>
+              {view !== "saved" && (
+                <button
+                  className="outline"
+                  onClick={() => go(view === "map" ? "results" : "map")}
+                >
+                  {view === "map" ? <LayoutGrid /> : <MapIcon />}
+                  {view === "map" ? "List" : "Map"}
+                </button>
+              )}
+            </div>
+            {!results.length ? (
+              missing
+            ) : view === "map" ? (
+              <div className="split">
+                <Locator items={results} long={long} />
+                {cardList}
+              </div>
+            ) : (
+              cardList
+            )}
+          </>
+        ) : ["trips", "preview", "console"].includes(view) ? (
+          <div className="workspace">
+            <div className="line heading">
+              <h1>{heading}</h1>
+              <small>Local preview</small>
+            </div>
+            {view === "console" ? (
+              missing
+            ) : (
+              <>
+                {notice && <p role="status">{notice}</p>}
+                {!inbox.length
+                  ? missing
+                  : inbox.map((t) => {
+                      const s = samples[t.id],
+                        pin = landmark[Math.floor(t.id / 8)];
+                      return (
+                        <section className="entry" key={t.index}>
+                          <div className="line">
+                            <a className="link" href={"#stay/" + t.id}>
+                              {s.name}
+                            </a>
+                            {t.status}
+                          </div>
+                          <p>
+                            {iso(t.dates)} · {count(t.guests, "guest")}
+                          </p>
+                          {view === "preview" ? (
+                            <div className="row">
+                              <button
+                                className="primary"
+                                onClick={() => decide(t.index, "Confirmed")}
+                              >
+                                Confirm
+                              </button>
+                              <button
+                                className="outline"
+                                onClick={() => decide(t.index, "Declined")}
+                              >
+                                Decline
+                              </button>
+                            </div>
+                          ) : t.status === "Confirmed" ? (
+                            <>
+                              <h3>Sample arrival point</h3>
+                              <Locator items={[s]} pin={pin} long={false} />
+                              <a
+                                className="outline"
+                                href={
+                                  "https://www.google.com/maps/dir/?api=1&destination=" +
+                                  pin.join(",") +
+                                  "&travelmode=driving"
+                                }
+                                target="_blank"
+                                rel="noreferrer"
+                              >
+                                <Navigation />
+                                Preview directions
+                              </a>
+                            </>
+                          ) : (
+                            t.status === "Pending" && (
+                              <button
+                                className="link"
+                                onClick={() => go("preview")}
+                              >
+                                Preview host response
+                              </button>
+                            )
+                          )}
+                        </section>
+                      );
+                    })}
+              </>
+            )}
+          </div>
+        ) : (
+          missing
+        )}
+      </main>
+      <footer>
+        <div className="wrap">
+          <h2>Explore Kenya</h2>
+          <div className="links">
+            {destinations.map((city) => (
+              <button key={city} onClick={() => browse(city)}>
+                {city}
+                <small>Homes and apartments</small>
+              </button>
+            ))}
+          </div>
+          <div className="line">
+            <small>
+              © 2026 StaysNearYou {!catalog.length && "· Sample stays"}
+            </small>
+            <div className="row">
+              <button onClick={() => go("mylistings")}>My Listings</button>
+              <span>English · KES</span>
+            </div>
+          </div>
+        </div>
+      </footer>
+      {!detail && (
+        <div className="bottom">
+          {nav.map(([name, key, Icon]) => (
+            <button
+              className={view === key ? "selected" : ""}
+              key={key}
+              onClick={() => (key === "home" ? reset() : go(key))}
+            >
+              <Icon />
+              {name}
+            </button>
+          ))}
+        </div>
+      )}
+      {modal && (
+        <Sheet close={() => show("")} title={modal}>
+          {["Menu", "My account"].includes(modal) && (
+            <div className="choices">
+              {nav.map(([name, key, Icon]) => (
+                <button key={key} onClick={() => go(key)}>
+                  <Icon />
+                  {name}
+                </button>
+              ))}
+              <button onClick={() => go("map")}>
+                <Compass />
+                Map view
+              </button>
+              <button onClick={() => go("console")}>
+                <LayoutGrid />
+                Console
+              </button>
+            </div>
+          )}
+          {modal === "Find a stay" && (
+            <>
+              <input
+                autoFocus
+                type="search"
+                aria-label="Destination"
+                placeholder="Search town or neighbourhood"
+                value={place}
+                onChange={(e) => where(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") go("results");
+                }}
+              />
+              <div className="choices">
+                {[...new Set([...destinations, ...stays.map((s) => s.area)])]
+                  .filter((c) => c.toLowerCase().includes(place.toLowerCase()))
+                  .slice(0, 4)
+                  .map((city) => (
+                    <button
+                      key={city}
+                      onClick={() => {
+                        where(city);
+                        open("Search dates");
+                      }}
+                    >
+                      <MapPin />
+                      {city}
+                    </button>
+                  ))}
+              </div>
+              <button className="datebox" onClick={() => open("Search dates")}>
+                <span>{iso(dates)}</span>
+                <span>{summary}</span>
+              </button>
+              <button className="primary full" onClick={() => go("results")}>
+                <Search />
+                Search
+              </button>
+            </>
+          )}
+          {["Guests", "Choose dates", "Search dates"].includes(modal) && (
+            <>
+              {modal !== "Guests" && (
+                <Dates
+                  long={long}
+                  value={dates}
+                  set={when}
+                  blocks={booking ? blocked(booking.id) : []}
+                />
+              )}
+              <Guests
+                value={guests}
+                set={who}
+                max={booking ? booking.guests : 8}
+              />
+              {booking && clash && <p>These nights are taken</p>}
+              {booking && guests > booking.guests && (
+                <p>Up to {booking.guests} guests</p>
+              )}
+              <button
+                className="primary full"
+                disabled={booking ? !valid : !!dates[0] && !dates[1]}
+                onClick={() =>
+                  booking ? open("WhatsApp enquiry") : go("results")
+                }
+              >
+                {booking ? "Continue" : "Search stays"}
+              </button>
+            </>
+          )}
+          {modal === "Photos" && (
+            <div className="viewer">
+              <Photo id={photos[photo]} alt={"Photo " + (photo + 1)} large />
+              <button
+                aria-label="Previous photo"
+                className="round"
+                onClick={() => see((photo + photos.length - 1) % photos.length)}
+              >
+                <ChevronLeft />
+              </button>
+              <button
+                aria-label="Next photo"
+                className="round"
+                onClick={() => see((photo + 1) % photos.length)}
+              >
+                <ChevronRight />
+              </button>
+              <span>
+                {photo + 1} / {photos.length}
+              </span>
+            </div>
+          )}
+          {modal === "Share stay" && (
+            <>
+              <input
+                readOnly
+                value={location.href}
+                onFocus={(e) => e.target.select()}
+              />
+              <button
+                className="primary full"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(location.href);
+                    tell("Copied");
+                  } catch {
+                    tell("Select the link to copy");
+                  }
+                }}
+              >
+                Copy link
+              </button>
+            </>
+          )}
+          {modal === "WhatsApp enquiry" && stay && (
+            <>
+              <p>{message}</p>
+              {stay.stale && (
+                <p>Calendar out of date. Confirm dates with the host.</p>
+              )}
+              {!stay.phone && (
+                <>
+                  <small>Sample host. Preview only, no messages sent.</small>
+                  <button
+                    className="primary full"
+                    disabled={!valid}
+                    onClick={() => {
+                      save({
+                        trips: [
+                          { id: stay.id, guests, dates, status: "Pending" },
+                          ...trips,
+                        ],
+                      });
+                      go("trips");
+                    }}
+                  >
+                    <Check />
+                    Preview request
+                  </button>
+                </>
+              )}
+              <a
+                className="outline full"
+                href={
+                  "https://wa.me/" +
+                  (stay.phone ? stay.phone + "/" : "") +
+                  "?text=" +
+                  encodeURIComponent(message)
+                }
+                target="_blank"
+                rel="noreferrer"
+              >
+                Open WhatsApp draft
+                <ArrowUpRight />
+              </a>
+            </>
+          )}
+          {notice && <p role="status">{notice}</p>}
+        </Sheet>
+      )}
+    </>
+  );
+}

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#faf7ee">
+<title>Offline | StaysNearYou</title>
+<style>
+  body { margin: 0; background: #faf7ee; color: #104b42; font: 1rem system-ui; display: grid; place-items: center; min-height: 100dvh; }
+  main { padding: 2rem; text-align: center; }
+  h1 { font-size: 1.6rem; letter-spacing: -.04em; }
+  button { background: #104b42; color: white; padding: 0 2rem; min-height: 48px; font: inherit; border: none; border-radius: 2rem; cursor: pointer; }
+</style>
+<main>
+  <svg width="180" height="140" viewBox="0 0 180 140" aria-hidden="true">
+    <circle cx="90" cy="70" r="64" fill="#d4ecdf"/>
+    <circle cx="130" cy="48" r="18" fill="#ffae70"/>
+    <path fill="#64b89b" d="M10 111 47 70l26 24 36-29 60 46Z"/>
+    <path fill="#fff" stroke="#104b42" stroke-width="3" d="m60 86 28-23 28 23v26H60Z"/>
+    <path d="M77 110V94h18v16M57 39q30-24 60 0M68 51q19-15 38 0M65 17l43 49" fill="none" stroke="#104b42" stroke-width="5" stroke-linecap="round"/>
+  </svg>
+  <h1>You’re offline</h1>
+  <p>Check your connection to reopen StaysNearYou.</p>
+  <button onclick="location.reload()">Try again</button>
+</main>
+</html>

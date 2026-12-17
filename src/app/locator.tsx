@@ -1,0 +1,98 @@
+import { useEffect, useRef } from "react";
+import L from "leaflet";
+import { Stay, money } from "@/lib/stays";
+
+export default function Locator({
+  items,
+  long,
+  pin,
+}: {
+  items: Stay[];
+  long: boolean;
+  pin?: [number, number];
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const map = L.map(ref.current!, { scrollWheelZoom: false });
+    const tile = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution:
+        '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+      maxZoom: 19,
+    }).addTo(map);
+    tile.on("tileerror", () => {
+      ref.current?.setAttribute("data-error", "Map tiles unavailable");
+    });
+    const points = items.map((s) => pin ?? s.position);
+    map.fitBounds(L.latLngBounds(points), {
+      maxZoom: pin ? 17 : 13,
+      padding: [60, 60],
+    });
+    const pins = L.layerGroup().addTo(map);
+    function renderPins() {
+      pins.clearLayers();
+      const groups: number[][] = [];
+      points.forEach((point, index) => {
+        const p = map.project(point);
+        const group = groups.find(([first]) => {
+          const delta = p.subtract(map.project(points[first]));
+          return Math.abs(delta.x) < 106 && Math.abs(delta.y) < 42;
+        });
+        if (group) group.push(index);
+        else groups.push([index]);
+      });
+      groups.forEach((group) => {
+        const i = group[0];
+        const s = items[i];
+        const cluster = group.length > 1;
+        const text = cluster
+          ? group.length + " stays"
+          : pin
+            ? "Arrival"
+            : money(long ? s.monthly : s.rate);
+        const marker = L.marker(points[i], {
+          title: cluster ? "Zoom to " + text : s.name,
+          icon: L.divIcon({
+            className: "marker",
+            html: text,
+            iconSize: [98, 34],
+          }),
+        }).addTo(pins);
+        if (cluster) {
+          marker.on("click", () =>
+            map.fitBounds(L.latLngBounds(group.map((index) => points[index])), {
+              padding: [60, 60],
+              maxZoom: 17,
+            }),
+          );
+          return;
+        }
+        if (!pin) {
+          L.circle(points[i], {
+            radius: 700,
+            color: "#00836f",
+            weight: 1,
+          }).addTo(pins);
+          const link = document.createElement("a");
+          link.href = "#stay/" + s.id;
+          link.textContent = s.name + " ›";
+          marker.bindPopup(link);
+        }
+      });
+    }
+    renderPins();
+    map.on("zoomend", renderPins);
+    const observer = new ResizeObserver(() => map.invalidateSize());
+    observer.observe(ref.current!);
+    return () => {
+      observer.disconnect();
+      map.remove();
+    };
+  }, [items, long, pin]);
+  return (
+    <div
+      ref={ref}
+      className="locator"
+      aria-label={pin ? "Arrival map" : "Approximate areas"}
+    />
+  );
+}

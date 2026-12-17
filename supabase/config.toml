@@ -1,0 +1,5 @@
+project_id = "staysnearyou"
+
+[functions.sync-calendar]
+# Auth is enforced in the function for both owner and scheduler calls.
+verify_jwt = false
