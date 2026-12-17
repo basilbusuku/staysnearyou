@@ -1,6 +1,10 @@
 "use client";
 import { useState, useEffect, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
+import Enquiry from "./enquiry";
+import { AuthForm, SignOut, useAccount } from "./auth";
+import { Trips } from "./trips";
+import { WhatsApp } from "./whatsapp";
 import dynamic from "next/dynamic";
 import {
   Search,
@@ -18,12 +22,10 @@ import {
   Share,
   LayoutGrid,
   Star,
-  MessageCircle,
   Compass,
   Navigation,
   Map as MapIcon,
   Check,
-  ArrowUpRight,
 } from "lucide-react";
 import { fetchCatalog } from "@/lib/listings";
 import { Art, Mini } from "./art";
@@ -68,7 +70,7 @@ const nav = [
   ["Explore", "home", Search],
   ["Saved", "saved", Heart],
   ["Trips", "trips", BriefcaseBusiness],
-  ["My Listings", "mylistings", CircleUserRound],
+  ["Account", "account", CircleUserRound],
 ] as const;
 const empty: Record<string, string> = {
   saved: "Save a stay you love",
@@ -90,6 +92,7 @@ const landmark: [number, number][] = [
 
 export default function Home() {
   const router = useRouter();
+  const user = useAccount();
   const route = useSyncExternalStore(
     subscribe,
     () => location.hash.slice(1) || "home",
@@ -140,6 +143,11 @@ export default function Home() {
   const [dates, when] = useState<Range>(["", ""]);
   const [guests, who] = useState(1);
   const [modal, show] = useState("");
+  useEffect(() => {
+    if (!user || !new URLSearchParams(location.search).has("recovery")) return;
+    const frame = requestAnimationFrame(() => show("Reset password"));
+    return () => cancelAnimationFrame(frame);
+  }, [user]);
   const [photo, see] = useState(0);
   const [compact, shrink] = useState(false);
   const [notice, tell] = useState("");
@@ -178,6 +186,10 @@ export default function Home() {
     }
   }
   function go(next: string) {
+    if (next === "account") {
+      open("My account");
+      return;
+    }
     if (next === "mylistings") {
       router.push("/mylistings");
       return;
@@ -281,7 +293,7 @@ export default function Home() {
       "?"
     : "";
   const valid = !!dates[1] && !clash && guests <= (stay?.guests ?? 8);
-  const contact = () => open(valid ? "WhatsApp enquiry" : "Choose dates");
+  const contact = () => open(valid ? "Your details" : "Choose dates");
   const detail = !!stay;
   const booking = modal === "Choose dates" ? stay : undefined;
   const small = compact || view !== "home";
@@ -326,7 +338,7 @@ export default function Home() {
       <Guests value={guests} set={who} max={stay.guests} />
       {clash && <p role="alert">These nights are taken</p>}
       <button className="primary full" onClick={contact}>
-        <MessageCircle />
+        <WhatsApp />
         Enquire on WhatsApp
       </button>
       <small>Host confirmation required</small>
@@ -374,7 +386,11 @@ export default function Home() {
               aria-label="My account"
               onClick={() => open("My account")}
             >
-              <CircleUserRound />
+              {user?.email ? (
+                <span className="member">{user.email[0].toUpperCase()}</span>
+              ) : (
+                <CircleUserRound />
+              )}
             </button>
             <button
               className="round"
@@ -671,7 +687,14 @@ export default function Home() {
             <div className="mobileBook">
               {priceLine}
               <button className="primary" onClick={contact}>
-                {valid ? "WhatsApp" : "Check dates"}
+                {valid ? (
+                  <>
+                    <WhatsApp />
+                    WhatsApp
+                  </>
+                ) : (
+                  "Check dates"
+                )}
               </button>
             </div>
           </>
@@ -704,15 +727,43 @@ export default function Home() {
           <div className="workspace">
             <div className="line heading">
               <h1>{heading}</h1>
-              <small>Local preview</small>
+              {view === "trips" ? (
+                <button className="outline" onClick={() => open("My account")}>
+                  <CircleUserRound />
+                  {user ? "Account" : "Sign in"}
+                </button>
+              ) : (
+                <small>Local preview</small>
+              )}
             </div>
+            {view === "trips" && user && (
+              <Trips key={user.id} explore={reset} />
+            )}
+            {view === "trips" && user === null && (
+              <button className="tripSign" onClick={() => open("My account")}>
+                <BriefcaseBusiness />
+                <span>
+                  <b>Keep your trips together</b>
+                  <small>
+                    Sign in before you enquire to track requests and get
+                    directions.
+                  </small>
+                </span>
+                <ChevronRight />
+              </button>
+            )}
+            {view === "trips" && inbox.length > 0 && (
+              <h3>Sample trips on this device</h3>
+            )}
             {view === "console" ? (
               missing
             ) : (
               <>
                 {notice && <p role="status">{notice}</p>}
                 {!inbox.length
-                  ? missing
+                  ? view === "trips" && user
+                    ? null
+                    : missing
                   : inbox.map((t) => {
                       const s = samples[t.id],
                         pin = landmark[Math.floor(t.id / 8)];
@@ -818,22 +869,58 @@ export default function Home() {
       )}
       {modal && (
         <Sheet close={() => show("")} title={modal}>
-          {["Menu", "My account"].includes(modal) && (
+          {modal === "Reset password" && (
+            <AuthForm
+              recover
+              done={() => {
+                history.replaceState(null, "", "/");
+                show("");
+              }}
+            />
+          )}
+          {modal === "My account" && !user && (
+            <>
+              <div className="welcome">
+                <Art type="trips" />
+                <p>Sign in to save trips and get directions.</p>
+              </div>
+              <AuthForm done={() => show("")} />
+              <button className="hostLink" onClick={() => go("mylistings")}>
+                Hosting a stay? <b>My Listings</b>
+              </button>
+            </>
+          )}
+          {(modal === "Menu" || (modal === "My account" && user)) && (
             <div className="choices">
-              {nav.map(([name, key, Icon]) => (
-                <button key={key} onClick={() => go(key)}>
-                  <Icon />
-                  {name}
-                </button>
-              ))}
+              {user && (
+                <div className="profile">
+                  <span className="member">
+                    {user.email?.[0].toUpperCase()}
+                  </span>
+                  <strong>{user.email}</strong>
+                </div>
+              )}
+              {nav
+                .filter(([, key]) => key !== "account" || !user)
+                .map(([name, key, Icon]) => (
+                  <button key={key} onClick={() => go(key)}>
+                    <Icon />
+                    {name}
+                  </button>
+                ))}
               <button onClick={() => go("map")}>
                 <Compass />
                 Map view
+              </button>
+              <button onClick={() => go("mylistings")}>
+                <CircleUserRound />
+                My Listings
               </button>
               <button onClick={() => go("console")}>
                 <LayoutGrid />
                 Console
               </button>
+              {user && <SignOut done={() => show("")} />}
             </div>
           )}
           {modal === "Find a stay" && (
@@ -898,9 +985,7 @@ export default function Home() {
               <button
                 className="primary full"
                 disabled={booking ? !valid : !!dates[0] && !dates[1]}
-                onClick={() =>
-                  booking ? open("WhatsApp enquiry") : go("results")
-                }
+                onClick={() => (booking ? open("Your details") : go("results"))}
               >
                 {booking ? "Continue" : "Search stays"}
               </button>
@@ -950,47 +1035,33 @@ export default function Home() {
               </button>
             </>
           )}
-          {modal === "WhatsApp enquiry" && stay && (
+          {modal === "Your details" && stay && (
+            <Enquiry
+              stay={stay}
+              guests={guests}
+              dates={dates}
+              valid={valid}
+              long={long}
+              user={user}
+              close={() => show("")}
+              preview={() => {
+                save({
+                  trips: [
+                    { id: stay.id, guests, dates, status: "Pending" },
+                    ...trips,
+                  ],
+                });
+                open("Sample enquiry");
+              }}
+            />
+          )}
+          {modal === "Sample enquiry" && (
             <>
               <p>{message}</p>
-              {stay.stale && (
-                <p>Calendar out of date. Confirm dates with the host.</p>
-              )}
-              {!stay.phone && (
-                <>
-                  <small>Sample host. Preview only, no messages sent.</small>
-                  <button
-                    className="primary full"
-                    disabled={!valid}
-                    onClick={() => {
-                      save({
-                        trips: [
-                          { id: stay.id, guests, dates, status: "Pending" },
-                          ...trips,
-                        ],
-                      });
-                      go("trips");
-                    }}
-                  >
-                    <Check />
-                    Preview request
-                  </button>
-                </>
-              )}
-              <a
-                className="outline full"
-                href={
-                  "https://wa.me/" +
-                  (stay.phone ? stay.phone + "/" : "") +
-                  "?text=" +
-                  encodeURIComponent(message)
-                }
-                target="_blank"
-                rel="noreferrer"
-              >
-                Open WhatsApp draft
-                <ArrowUpRight />
-              </a>
+              <small>Sample stay. No message was sent.</small>
+              <button className="primary full" onClick={() => go("trips")}>
+                View trips
+              </button>
             </>
           )}
           {notice && <p role="status">{notice}</p>}

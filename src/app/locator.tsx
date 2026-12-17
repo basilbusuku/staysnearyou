@@ -22,7 +22,7 @@ export default function Locator({
     tile.on("tileerror", () => {
       ref.current?.setAttribute("data-error", "Map tiles unavailable");
     });
-    const points = items.map((s) => pin ?? s.position);
+    const points = pin ? [pin] : items.map((s) => s.position);
     map.fitBounds(L.latLngBounds(points), {
       maxZoom: pin ? 17 : 13,
       padding: [60, 60],
@@ -50,7 +50,7 @@ export default function Locator({
             ? "Arrival"
             : money(long ? s.monthly : s.rate);
         const marker = L.marker(points[i], {
-          title: cluster ? "Zoom to " + text : s.name,
+          title: pin ? "Arrival" : cluster ? "Zoom to " + text : s.name,
           icon: L.divIcon({
             className: "marker",
             html: text,

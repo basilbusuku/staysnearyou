@@ -296,3 +296,55 @@
     padding-bottom: 12px;
   }
 }
+.ownerInbox {
+  border: 1px solid #ddd;
+  border-radius: 20px;
+  padding: 14px 18px;
+  margin-bottom: 28px;
+}
+.ownerInbox .row {
+  font-weight: 600;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.ownerInbox b,
+.ownerInbox .reminder {
+  background: #eef8f4;
+  color: #005949;
+  padding: 6px 10px;
+  border-radius: 15px;
+  font-size: 13px;
+}
+.ownerInbox article {
+  border-top: 1px solid #eee;
+  margin-top: 16px;
+  padding: 20px 0 4px;
+}
+.ownerInbox article .row {
+  margin-top: 16px;
+}
+.ownerInbox article p {
+  margin-top: 8px;
+}
+.ownerInbox article strong {
+  text-transform: capitalize;
+}
+.ownerInbox .reminder {
+  padding: 15px;
+  margin: 14px 0;
+}
+.ownerInbox .reminder button {
+  margin-top: 12px;
+}
+.ownerInbox a,
+.ownerInbox .reminder strong {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  text-transform: none;
+  color: #006951;
+  overflow-wrap: anywhere;
+}
+.ownerInbox .empty {
+  min-height: 24vh;
+}

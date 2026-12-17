@@ -3,3 +3,7 @@ project_id = "staysnearyou"
 [functions.sync-calendar]
 # Auth is enforced in the function for both owner and scheduler calls.
 verify_jwt = false
+
+[functions.notify-host]
+# Restricted to the private notification scheduler.
+verify_jwt = false

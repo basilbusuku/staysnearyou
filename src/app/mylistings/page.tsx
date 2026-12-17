@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useCallback, FormEvent } from "react";
+import { useState, useEffect, useCallback } from "react";
 import type { User } from "@supabase/supabase-js";
 import {
   ArrowLeft,
@@ -10,7 +10,6 @@ import {
   CalendarCheck,
   Ellipsis,
   House,
-  ChevronRight,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -20,128 +19,11 @@ import { money } from "@/lib/stays";
 import { Art } from "../art";
 import { Sheet } from "../controls";
 import Editor from "./editor";
+import { Inbox } from "./inbox";
 import "./owner.css";
 
-function Access({ recover, done }: { recover: boolean; done: () => void }) {
-  const [mode, set] = useState(recover ? "New password" : "Sign in");
-  const [busy, wait] = useState(false);
-  const [note, tell] = useState("");
-  function switchTo(name: string) {
-    set(name);
-    tell("");
-  }
-  async function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    wait(true);
-    tell("");
-    const form = new FormData(e.currentTarget);
-    const email = String(form.get("email")).trim();
-    const password = String(form.get("password"));
-    const auth = createClient().auth;
-    const redirectTo = location.origin + "/mylistings";
-    try {
-      if (mode === "New password") {
-        const { error } = await auth.updateUser({ password });
-        if (error) throw error;
-        done();
-      } else if (mode === "Reset password") {
-        const { error } = await auth.resetPasswordForEmail(email, {
-          redirectTo: redirectTo + "?recovery=1",
-        });
-        if (error) throw error;
-        tell("Check your email for a reset link.");
-      } else if (mode === "Create account") {
-        const { data, error } = await auth.signUp({
-          email,
-          password,
-          options: { emailRedirectTo: redirectTo },
-        });
-        if (error) throw error;
-        if (!data.session) {
-          set("Sign in");
-          tell("Check your email to confirm your account, then sign in.");
-        }
-      } else {
-        const { error } = await auth.signInWithPassword({ email, password });
-        if (error) throw error;
-      }
-    } catch (err) {
-      tell(err instanceof Error ? err.message : "Try again.");
-    } finally {
-      wait(false);
-    }
-  }
-  return (
-    <div className="access">
-      <div className="ownerHero">
-        <Art type="mylistings" />
-        <h1>My Listings</h1>
-        <p>Your stays, photos and calendars in one place.</p>
-      </div>
-      <form className="login" onSubmit={submit}>
-        <h2>{mode}</h2>
-        {mode !== "New password" && (
-          <label>
-            Email
-            <input
-              type="email"
-              autoComplete="email"
-              required
-              name="email"
-              placeholder="you@example.com"
-            />
-          </label>
-        )}
-        {mode !== "Reset password" && (
-          <label>
-            Password
-            <input
-              type="password"
-              required
-              name="password"
-              minLength={mode === "Sign in" ? 1 : 8}
-              autoComplete={
-                mode === "Sign in" ? "current-password" : "new-password"
-              }
-              placeholder={
-                mode === "Sign in" ? "Enter password" : "At least 8 characters"
-              }
-            />
-          </label>
-        )}
-        {mode === "Sign in" && (
-          <button
-            type="button"
-            className="link"
-            onClick={() => switchTo("Reset password")}
-          >
-            Forgot password?
-          </button>
-        )}
-        {note && <p role="status">{note}</p>}
-        <button disabled={busy} className="primary full">
-          {busy
-            ? "Please wait"
-            : mode === "Reset password"
-              ? "Send reset link"
-              : mode}
-          <ChevronRight />
-        </button>
-        {mode !== "New password" && (
-          <button
-            type="button"
-            className="outline full"
-            onClick={() =>
-              switchTo(mode === "Sign in" ? "Create account" : "Sign in")
-            }
-          >
-            {mode === "Sign in" ? "Create account" : "Back to sign in"}
-          </button>
-        )}
-      </form>
-    </div>
-  );
-}
+import { AuthForm } from "../auth";
+import { Connections } from "./connection";
 
 function Dashboard({ user }: { user: User }) {
   const [items, set] = useState<Listing[] | null>(null);
@@ -239,6 +121,12 @@ function Dashboard({ user }: { user: User }) {
         </div>
         {!!items?.length && add}
       </div>
+      {items && items.length > 0 && (
+        <>
+          <Connections items={items} />
+          <Inbox items={items} />
+        </>
+      )}
       {error && (
         <p role="alert">
           {error}{" "}
@@ -423,14 +311,24 @@ export default function Owners() {
         ) : user && !recover ? (
           <Dashboard key={user.id} user={user} />
         ) : (
-          <Access
-            key={String(recover)}
-            recover={recover}
-            done={() => {
-              history.replaceState(null, "", "/mylistings");
-              reset(false);
-            }}
-          />
+          <div className="access">
+            <div className="ownerHero">
+              <Art type="mylistings" />
+              <h1>My Listings</h1>
+              <p>Manage your stays, enquiries and calendars.</p>
+            </div>
+            <div className="login">
+              <AuthForm
+                owner
+                key={String(recover)}
+                recover={recover}
+                done={() => {
+                  history.replaceState(null, "", "/mylistings");
+                  reset(false);
+                }}
+              />
+            </div>
+          </div>
         )}
       </main>
     </div>
