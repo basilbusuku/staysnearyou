@@ -43,3 +43,9 @@ Run `npm run lint`, `npm run build` and `npm start`. Both public environment var
 Test installation over HTTPS or localhost. The production service worker only caches the offline page. After registration, disconnect and reload to check the fallback, then reconnect and tap Try again. Increment the cache version in `public/sw.js` when changing the fallback. Use a different localhost port for development to avoid an existing worker.
 
 The Supabase MCP connection belongs to Codex on the developer machine. It is independent of app credentials. Supabase skills are in `.agents/skills`.
+
+## Email templates
+
+Email confirmation and password recovery use Supabase Auth. Local Supabase loads the two HTML files under `supabase/templates` from `config.toml`. Hosted Auth keeps its current templates until you apply the subjects and HTML in Authentication > Email > Templates. Keep the Supabase confirmation URL variable intact. The built-in sender is for development with project team addresses. For local testing allow the exact app origin and the guest and owner paths above, including `/?recovery=1`. Open the email on the same browser that requested it for the PKCE exchange.
+
+The owner HTML and plain text versions ship together when you deploy `notify-host`. Set the optional Edge Function secret `APP_ORIGIN` to the public HTTPS site origin once available to include My Listings links. Leave it unset during local testing. Supabase Auth does not send booking mail.

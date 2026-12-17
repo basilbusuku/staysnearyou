@@ -1,3 +1,4 @@
+import { ownerEmail } from "./email.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.120.1";
 import { templateMessage, validSignature } from "./whatsapp.ts";
 
@@ -246,6 +247,7 @@ Deno.serve(async (request) => {
             ? "Booking confirmed | Update your calendar"
             : "New stay enquiry | StaysNearYou",
           text,
+          html: ownerEmail(enquiry, reminder, Deno.env.get("APP_ORIGIN")),
           ...(!reminder && enquiry.email ? { reply_to: enquiry.email } : {}),
         }),
       });

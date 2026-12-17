@@ -1,5 +1,7 @@
 "use client";
-import { useState, useEffect, useSyncExternalStore } from "react";
+import { useState, useEffect, useSyncExternalStore, useRef } from "react";
+import { FilterForm, Toolbar } from "./filters";
+import { defaults, refine, nights, filterCount } from "@/lib/discovery";
 import { useRouter } from "next/navigation";
 import Enquiry from "./enquiry";
 import { AuthForm, SignOut, useAccount } from "./auth";
@@ -36,6 +38,7 @@ import {
   cities,
   type Range,
   price,
+  money,
   pretty,
   overlaps,
 } from "@/lib/stays";
@@ -140,6 +143,9 @@ export default function Home() {
     ? [...new Set(stays.map((s) => s.city))]
     : cities;
   const [place, where] = useState("");
+  const [filters, setFilters] = useState(defaults);
+  const [sort, order] = useState("");
+  const touch = useRef<number | null>(null);
   const [dates, when] = useState<Range>(["", ""]);
   const [guests, who] = useState(1);
   const [modal, show] = useState("");
@@ -199,6 +205,8 @@ export default function Home() {
     window.scrollTo(0, 0);
   }
   function reset() {
+    setFilters(defaults);
+    order("");
     where("");
     when(["", ""]);
     who(1);
@@ -229,7 +237,7 @@ export default function Home() {
       .filter((t) => t.id === id && t.status === "Confirmed")
       .map((t) => t.dates),
   ];
-  const results = (view === "saved" ? all : stays).filter((s) =>
+  const base = (view === "saved" ? all : stays).filter((s) =>
     view === "saved"
       ? saved.includes(s.id)
       : [s.area, s.city, s.kind, s.name].some((v) =>
@@ -238,6 +246,8 @@ export default function Home() {
         s.guests >= guests &&
         (!dates[1] || !overlaps(blocked(s.id), ...dates)),
   );
+  const results = view === "saved" ? base : refine(base, long, filters, sort);
+  const duration = nights(dates);
   const heading =
     view === "saved"
       ? "Saved stays"
@@ -249,6 +259,8 @@ export default function Home() {
             ? "My trips"
             : (long ? "Long stays" : "Stays") + " in " + (place || "Kenya");
   const browse = (city: string) => {
+    setFilters(defaults);
+    order("");
     where(city);
     when(["", ""]);
     who(1);
@@ -262,7 +274,14 @@ export default function Home() {
     <div className="empty">
       <Art type={view} />
       <h2>{empty[view] ?? "Page not found"}</h2>
-      <button className="primary" onClick={() => reset()}>
+      <button
+        className="primary"
+        onClick={() => {
+          if ((view === "results" || view === "map") && filterCount(filters))
+            setFilters(defaults);
+          else reset();
+        }}
+      >
         {view === "results" || view === "map"
           ? "Clear filters"
           : "Explore stays"}
@@ -272,7 +291,12 @@ export default function Home() {
   const cardList = (
     <div className="gridCards">
       {results.map((s) => (
-        <Card key={s.id} stay={s} {...actions} />
+        <Card
+          key={s.id}
+          stay={s}
+          {...actions}
+          nights={view === "saved" ? 0 : duration}
+        />
       ))}
     </div>
   );
@@ -292,7 +316,21 @@ export default function Home() {
       summary +
       "?"
     : "";
-  const valid = !!dates[1] && !clash && guests <= (stay?.guests ?? 8);
+  const valid =
+    duration >= (long ? 28 : 1) && !clash && guests <= (stay?.guests ?? 8);
+  useEffect(() => {
+    if (modal !== "Photos" || photos.length < 2) return;
+    const move = (e: KeyboardEvent) => {
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight")
+        see(
+          (i) =>
+            (i + (e.key === "ArrowLeft" ? -1 : 1) + photos.length) %
+            photos.length,
+        );
+    };
+    window.addEventListener("keydown", move);
+    return () => window.removeEventListener("keydown", move);
+  }, [modal, photos.length]);
   const contact = () => open(valid ? "Your details" : "Choose dates");
   const detail = !!stay;
   const booking = modal === "Choose dates" ? stay : undefined;
@@ -320,9 +358,21 @@ export default function Home() {
     </nav>
   );
   const priceLine = stay && (
-    <div className="rate">
+    <span className="rate">
       {price(stay, long).split(" / ")[0]}{" "}
       <small>/ {long ? "month" : "night"}</small>
+    </span>
+  );
+  const quote = stay && valid && (
+    <div className="tripQuote">
+      <span>
+        {long
+          ? count(duration, "night") + " · Monthly rate"
+          : money(stay.rate) + " × " + count(duration, "night")}
+      </span>
+      <strong>
+        {long ? money(stay.monthly) + " / month" : money(stay.rate * duration)}
+      </strong>
     </div>
   );
   const book = stay && (
@@ -336,6 +386,7 @@ export default function Home() {
         ))}
       </button>
       <Guests value={guests} set={who} max={stay.guests} />
+      {quote}
       {clash && <p role="alert">These nights are taken</p>}
       <button className="primary full" onClick={contact}>
         <WhatsApp />
@@ -579,9 +630,35 @@ export default function Home() {
                 Show all {photos.length} photos
               </button>
             </div>
+            <div className="stayJumps">
+              <button
+                onClick={() =>
+                  document.getElementById("overview")?.scrollIntoView()
+                }
+              >
+                Overview
+              </button>
+              {!!(stay.amenities?.length ?? 1) && (
+                <button
+                  onClick={() =>
+                    document.getElementById("offers")?.scrollIntoView()
+                  }
+                >
+                  Amenities
+                </button>
+              )}
+              <button
+                onClick={() =>
+                  document.getElementById("location")?.scrollIntoView()
+                }
+              >
+                Location
+              </button>
+              <button onClick={() => open("Choose dates")}>Availability</button>
+            </div>
             <div className="columns">
               <div>
-                <section>
+                <section id="overview">
                   <h2>
                     Entire {stay.kind.toLowerCase()} in {stay.area}
                   </h2>
@@ -615,7 +692,7 @@ export default function Home() {
                   </p>
                 </section>
                 {!!(stay.amenities?.length ?? 1) && (
-                  <section>
+                  <section id="offers">
                     <h2>What this place offers</h2>
                     <div className="amenities">
                       {stay.amenities ? (
@@ -660,7 +737,7 @@ export default function Home() {
                     )}
                   </section>
                 )}
-                <section>
+                <section id="location">
                   <h2>Where you’ll be</h2>
                   <p>
                     {stay.area}, {stay.city}. Exact directions after
@@ -685,7 +762,23 @@ export default function Home() {
               />
             )}
             <div className="mobileBook">
-              {priceLine}
+              <button
+                className="editDates"
+                aria-label="Edit dates and guests"
+                onClick={() => open("Choose dates")}
+              >
+                {valid && !long ? (
+                  <span className="rate">
+                    {money(stay.rate * duration)}{" "}
+                    <small>for {count(duration, "night")}</small>
+                  </span>
+                ) : (
+                  priceLine
+                )}
+                <span className="link">
+                  {dates[1] ? iso(dates) : "Add dates"}
+                </span>
+              </button>
               <button className="primary" onClick={contact}>
                 {valid ? (
                   <>
@@ -701,7 +794,12 @@ export default function Home() {
         ) : ["map", "results", "saved"].includes(view) ? (
           <>
             <div className="line heading">
-              <h1>{heading}</h1>
+              <div>
+                <h1>{heading}</h1>
+                <small aria-live="polite">
+                  {count(results.length, "stay")}
+                </small>
+              </div>
               {view !== "saved" && (
                 <button
                   className="outline"
@@ -712,11 +810,21 @@ export default function Home() {
                 </button>
               )}
             </div>
+            {view !== "saved" && (
+              <Toolbar
+                value={filters}
+                apply={setFilters}
+                items={stays}
+                sort={sort}
+                order={order}
+                open={() => open("Filters")}
+              />
+            )}
             {!results.length ? (
               missing
             ) : view === "map" ? (
               <div className="split">
-                <Locator items={results} long={long} />
+                <Locator items={results} long={long} nights={duration} />
                 {cardList}
               </div>
             ) : (
@@ -838,7 +946,9 @@ export default function Home() {
             {destinations.map((city) => (
               <button key={city} onClick={() => browse(city)}>
                 {city}
-                <small>Homes and apartments</small>
+                <small>
+                  {count(stays.filter((s) => s.city === city).length, "stay")}
+                </small>
               </button>
             ))}
           </div>
@@ -923,6 +1033,18 @@ export default function Home() {
               {user && <SignOut done={() => show("")} />}
             </div>
           )}
+          {modal === "Filters" && (
+            <FilterForm
+              value={filters}
+              items={stays}
+              base={base}
+              long={long}
+              apply={(next) => {
+                setFilters(next);
+                show("");
+              }}
+            />
+          )}
           {modal === "Find a stay" && (
             <>
               <input
@@ -933,7 +1055,10 @@ export default function Home() {
                 value={place}
                 onChange={(e) => where(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") go("results");
+                  if (e.key === "Enter") {
+                    if (dates[0] && !dates[1]) open("Search dates");
+                    else go("results");
+                  }
                 }}
               />
               <div className="choices">
@@ -957,7 +1082,11 @@ export default function Home() {
                 <span>{iso(dates)}</span>
                 <span>{summary}</span>
               </button>
-              <button className="primary full" onClick={() => go("results")}>
+              <button
+                className="primary full"
+                disabled={!!dates[0] && !dates[1]}
+                onClick={() => go("results")}
+              >
                 <Search />
                 Search
               </button>
@@ -978,6 +1107,7 @@ export default function Home() {
                 set={who}
                 max={booking ? booking.guests : 8}
               />
+              {booking && quote}
               {booking && clash && <p>These nights are taken</p>}
               {booking && guests > booking.guests && (
                 <p>Up to {booking.guests} guests</p>
@@ -992,7 +1122,22 @@ export default function Home() {
             </>
           )}
           {modal === "Photos" && (
-            <div className="viewer">
+            <div
+              className="viewer"
+              onTouchStart={(e) => {
+                touch.current = e.touches[0].clientX;
+              }}
+              onTouchEnd={(e) => {
+                const delta =
+                  (touch.current ?? e.changedTouches[0].clientX) -
+                  e.changedTouches[0].clientX;
+                if (Math.abs(delta) > 48)
+                  see(
+                    (photo + Math.sign(delta) + photos.length) % photos.length,
+                  );
+                touch.current = null;
+              }}
+            >
               <Photo id={photos[photo]} alt={"Photo " + (photo + 1)} large />
               <button
                 aria-label="Previous photo"
@@ -1035,6 +1180,7 @@ export default function Home() {
               </button>
             </>
           )}
+          {modal === "Your details" && quote}
           {modal === "Your details" && stay && (
             <Enquiry
               stay={stay}

@@ -14,6 +14,7 @@ import {
   type Stay,
   type Range,
   price,
+  money,
   dateKey,
   plusDays,
   overlaps,
@@ -104,8 +105,17 @@ export function Dates({
   long: boolean;
 }) {
   const today = dateKey();
-  const [month, change] = useState(0);
   const [start, end] = value;
+  const [month, change] = useState(() =>
+    start
+      ? Math.max(
+          0,
+          (Number(start.slice(0, 4)) - Number(today.slice(0, 4))) * 12 +
+            Number(start.slice(5, 7)) -
+            Number(today.slice(5, 7)),
+        )
+      : 0,
+  );
   const first = new Date(today.slice(0, 7) + "-01T12:00:00Z");
   first.setUTCMonth(first.getUTCMonth() + month);
   const lead = (first.getUTCDay() + 6) % 7;
@@ -213,10 +223,11 @@ export type CardActions = {
 };
 export function Card({
   stay: s,
+  nights = 0,
   long,
   saved,
   toggle,
-}: CardActions & { stay: Stay }) {
+}: CardActions & { stay: Stay; nights?: number }) {
   const on = saved.includes(s.id);
   return (
     <article className="card">
@@ -227,7 +238,12 @@ export function Card({
         </div>
         <strong>{s.name}</strong>
         <div className="meta">
-          {price(s, long)}{" "}
+          {nights && !long
+            ? money(s.rate * nights) +
+              " for " +
+              nights +
+              (nights === 1 ? " night" : " nights")
+            : price(s, long)}{" "}
           {s.rating > 0 && (
             <>
               · <Star size={11} fill="currentColor" />

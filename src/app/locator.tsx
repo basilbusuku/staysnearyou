@@ -5,10 +5,12 @@ import { Stay, money } from "@/lib/stays";
 export default function Locator({
   items,
   long,
+  nights = 0,
   pin,
 }: {
   items: Stay[];
   long: boolean;
+  nights?: number;
   pin?: [number, number];
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -48,15 +50,41 @@ export default function Locator({
           ? group.length + " stays"
           : pin
             ? "Arrival"
-            : money(long ? s.monthly : s.rate);
+            : money(long ? s.monthly : s.rate * (nights || 1));
+        const shared =
+          cluster &&
+          (map.getZoom() >= 17 ||
+            group.every((index) => L.latLng(points[index]).equals(points[i])));
         const marker = L.marker(points[i], {
-          title: pin ? "Arrival" : cluster ? "Zoom to " + text : s.name,
+          title: pin
+            ? "Arrival"
+            : shared
+              ? "View " + text
+              : cluster
+                ? "Zoom to " + text
+                : s.name,
           icon: L.divIcon({
             className: "marker",
             html: text,
             iconSize: [98, 34],
           }),
         }).addTo(pins);
+        if (shared) {
+          const list = document.createElement("div");
+          list.className = "pinList";
+          for (const index of group) {
+            const item = items[index];
+            const link = document.createElement("a");
+            link.href = "#stay/" + item.id;
+            link.textContent =
+              item.name +
+              " · " +
+              money(long ? item.monthly : item.rate * (nights || 1));
+            list.append(link);
+          }
+          marker.bindPopup(list);
+          return;
+        }
         if (cluster) {
           marker.on("click", () =>
             map.fitBounds(L.latLngBounds(group.map((index) => points[index])), {
@@ -87,7 +115,7 @@ export default function Locator({
       observer.disconnect();
       map.remove();
     };
-  }, [items, long, pin]);
+  }, [items, long, pin, nights]);
   return (
     <div
       ref={ref}

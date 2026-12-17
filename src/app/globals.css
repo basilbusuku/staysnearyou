@@ -626,6 +626,19 @@ aside small:last-child {
   padding: 6px;
   z-index: 600;
 }
+.pinList {
+  max-height: 180px;
+  overflow: auto;
+}
+.pinList a {
+  display: block;
+  padding: 12px 0;
+  color: #006550;
+  overflow-wrap: anywhere;
+}
+.pinList a + a {
+  border-top: 1px solid var(--line);
+}
 .marker {
   border-radius: 20px;
   background: white;
@@ -1245,5 +1258,154 @@ dialog:has(.viewer) {
   }
   .authForm input {
     padding: 12px;
+  }
+}
+
+.refineBar,
+.chipWrap,
+.refineChip,
+.stayJumps,
+.tripQuote {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.refineBar,
+.stayJumps {
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 4px;
+  margin: -12px -4px 20px;
+}
+.refineChip {
+  flex: none;
+  font-size: 14px;
+  font-weight: 550;
+  min-height: 42px;
+  padding: 0 16px;
+  border: 1px solid #d6dbd9;
+  border-radius: 32px;
+  background: white;
+  cursor: pointer;
+}
+.refineChip:hover,
+.refineChip:focus-within,
+.refineChip[aria-pressed="true"],
+.refineChip[data-active="true"] {
+  border-color: var(--accent);
+  background: #ecf8f4;
+  color: #006550;
+}
+.sortChip {
+  position: relative;
+}
+.sortChip select {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.chipWrap {
+  flex-wrap: wrap;
+  margin: 14px 0 22px;
+}
+.refineForm label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+.budget {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-top: 12px;
+}
+.budget label {
+  min-width: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.refineSubmit {
+  position: sticky;
+  bottom: -1px;
+  background: white;
+  padding: 14px 0 4px;
+  border-top: 1px solid var(--line);
+}
+.tripQuote {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  font-size: 14px;
+  border-top: 1px solid var(--line);
+  padding: 16px 0;
+  margin-top: 8px;
+}
+.tripQuote strong {
+  font-size: 16px;
+}
+aside > .rate {
+  display: block;
+}
+aside > .rate small:last-child {
+  display: inline;
+}
+.stayJumps {
+  margin: 12px -4px 0;
+  gap: 24px;
+  border-bottom: 1px solid var(--line);
+}
+.stayJumps button {
+  min-height: 44px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.stayJumps button:hover {
+  text-decoration: underline;
+}
+.columns section {
+  scroll-margin-top: 100px;
+}
+.editDates {
+  display: grid;
+  gap: 3px;
+  text-align: left;
+  min-height: 46px;
+}
+.editDates .link {
+  font-size: 13px;
+  justify-self: start;
+}
+.viewer {
+  touch-action: pan-y pinch-zoom;
+}
+@media (max-width: 760px) {
+  .stayJumps {
+    gap: 16px;
+    font-size: 13px;
+  }
+  .refineBar {
+    margin-inline: calc(-1 * var(--pad));
+    padding-inline: var(--pad);
+  }
+  .refineChip {
+    min-height: 44px;
+    font-size: 13px;
+    padding-inline: 14px;
+  }
+  .mobileBook {
+    gap: 8px;
+    padding-inline: var(--pad);
+  }
+  .mobileBook .primary {
+    flex: none;
+    padding-inline: 16px;
+  }
+  .editDates .rate {
+    font-size: 16px;
+  }
+  .editDates small {
+    font-size: 12px;
   }
 }
