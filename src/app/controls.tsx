@@ -218,11 +218,13 @@ export function Photo({
 }
 
 export type CardActions = {
+  savingDisabled?: boolean;
   long: boolean;
   saved: number[];
   toggle: (n: number) => void;
 };
 export function Card({
+  savingDisabled,
   stay: s,
   nights = 0,
   long,
@@ -263,6 +265,7 @@ export function Card({
       <button
         aria-label={(on ? "Unsave " : "Save ") + s.name}
         aria-pressed={on}
+        disabled={savingDisabled}
         className="heart"
         onClick={() => toggle(s.id)}
       >
@@ -276,8 +279,14 @@ export function Rail({
   title,
   items,
   open,
+  clear,
   ...actions
-}: CardActions & { title: string; items: Stay[]; open: () => void }) {
+}: CardActions & {
+  title: string;
+  items: Stay[];
+  open?: () => void;
+  clear?: () => void;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const [edge, update] = useState([true, false]);
   useEffect(() => {
@@ -299,13 +308,22 @@ export function Rail({
     <section className="rail">
       <div className="line">
         <h2>
-          <button className="title" onClick={open}>
-            {title}
-            <span className="round">
-              <ArrowRight />
-            </span>
-          </button>
+          {open ? (
+            <button className="title" onClick={open}>
+              {title}
+              <span className="round">
+                <ArrowRight />
+              </span>
+            </button>
+          ) : (
+            title
+          )}
         </h2>
+        {clear && (
+          <button className="link clearRecent" onClick={clear}>
+            Clear history
+          </button>
+        )}
         <div className="arrows">
           {[ChevronLeft, ChevronRight].map((Icon, i) => (
             <button

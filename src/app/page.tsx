@@ -1,7 +1,17 @@
 "use client";
 import { useState, useEffect, useSyncExternalStore, useRef } from "react";
 import { FilterForm, Toolbar } from "./filters";
-import { defaults, refine, nights, filterCount } from "@/lib/discovery";
+import {
+  defaults,
+  refine,
+  nights,
+  filterCount,
+  inArea,
+  matchesPlace,
+  suggestions,
+  type Bounds,
+} from "@/lib/discovery";
+import { useRecent, useSaved } from "./use-discovery";
 import { useRouter } from "next/navigation";
 import Enquiry from "./enquiry";
 import { AuthForm, SignOut, useAccount } from "./auth";
@@ -137,7 +147,11 @@ export default function Home() {
       window.removeEventListener("focus", refresh);
     };
   }, [router]);
-  const demo = process.env.NEXT_PUBLIC_SHOW_SAMPLE_STAYS === "true" && loaded && !offline && !catalog.length;
+  const demo =
+    process.env.NEXT_PUBLIC_SHOW_SAMPLE_STAYS === "true" &&
+    loaded &&
+    !offline &&
+    !catalog.length;
   const all = demo ? samples : catalog;
   const stay =
     view === "stay" ? all.find((s) => s.id === Number(num)) : undefined;
@@ -149,6 +163,12 @@ export default function Home() {
   const stays = all.filter((s) => (long ? s.monthly : s.rate));
   const destinations = demo ? cities : [...new Set(stays.map((s) => s.city))];
   const [place, where] = useState("");
+  const [area, setArea] = useState<Bounds>();
+  const [mapVersion, resetMap] = useState(0);
+  function clearArea() {
+    setArea(undefined);
+    resetMap((n) => n + 1);
+  }
   const [filters, setFilters] = useState(defaults);
   const [sort, order] = useState("");
   const touch = useRef<number | null>(null);
@@ -211,6 +231,7 @@ export default function Home() {
     window.scrollTo(0, 0);
   }
   function reset() {
+    clearArea();
     setFilters(defaults);
     order("");
     where("");
@@ -226,17 +247,43 @@ export default function Home() {
     mode(i === 1);
     reset();
   }
-  const { saved } = data;
+  const cloud = useSaved(demo ? undefined : user?.id);
+  const syncing = !!user && !demo;
+  const localIds = data.saved.filter((id) => (demo ? id < 1000 : id >= 1000));
+  const saved = user === undefined ? [] : syncing ? cloud.ids : localIds;
+  const imports =
+    syncing && cloud.ready
+      ? localIds.filter(
+          (id) => !saved.includes(id) && catalog.some((s) => s.id === id),
+        )
+      : [];
+  const recent = useRecent(
+    user === undefined || !loaded
+      ? undefined
+      : "sny-recent-" + (demo ? "sample-" : "live-") + (user?.id ?? "guest"),
+    stay?.id,
+  );
+  const byId = new Map(all.map((s) => [s.id, s]));
+  const ordered = (ids: number[]) => ids.flatMap((id) => byId.get(id) ?? []);
+  const viewed = ordered(recent.ids);
   const { trips, calendar } = demo ? data : initial;
   const actions = {
     long,
     saved,
-    toggle: (id: number) =>
+    savingDisabled: user === undefined || (syncing && !cloud.ready),
+    toggle: (id: number) => {
+      if (user === undefined) return;
+      if (syncing) {
+        if (!cloud.ready) return cloud.retry();
+        void cloud.change([id], !saved.includes(id));
+        return;
+      }
       save({
         saved: saved.includes(id)
-          ? saved.filter((n) => n !== id)
-          : [...saved, id],
-      }),
+          ? data.saved.filter((n) => n !== id)
+          : [id, ...data.saved],
+      });
+    },
   };
   const blocked = (id: number): Range[] => [
     ...(catalog.find((s) => s.id === id)?.blocks ?? calendar[id] ?? []),
@@ -244,16 +291,22 @@ export default function Home() {
       .filter((t) => t.id === id && t.status === "Confirmed")
       .map((t) => t.dates),
   ];
-  const base = (view === "saved" ? all : stays).filter((s) =>
-    view === "saved"
-      ? saved.includes(s.id)
-      : [s.area, s.city, s.kind, s.name].some((v) =>
-          v.toLowerCase().includes(place.trim().toLowerCase()),
-        ) &&
-        s.guests >= guests &&
-        (!dates[1] || !overlaps(blocked(s.id), ...dates)),
+  const eligible = stays.filter(
+    (s) =>
+      s.guests >= guests && (!dates[1] || !overlaps(blocked(s.id), ...dates)),
   );
-  const results = view === "saved" ? base : refine(base, long, filters, sort);
+  const matches = refine(
+    eligible.filter((s) => matchesPlace(s, place)),
+    long,
+    filters,
+    sort,
+  );
+  const results =
+    view === "saved"
+      ? ordered(saved)
+      : area
+        ? matches.filter((s) => inArea(s.position, area))
+        : matches;
   const duration = nights(dates);
   const heading =
     view === "saved"
@@ -264,6 +317,7 @@ export default function Home() {
           ? "My trips"
           : (long ? "Long stays" : "Stays") + " in " + (place || "Kenya");
   const browse = (city: string) => {
+    clearArea();
     setFilters(defaults);
     order("");
     where(city);
@@ -506,7 +560,9 @@ export default function Home() {
                   <Share />
                 </button>
                 <button
-                  aria-label="Save"
+                  aria-label={saved.includes(stay.id) ? "Unsave" : "Save"}
+                  disabled={actions.savingDisabled}
+                  aria-pressed={saved.includes(stay.id)}
                   onClick={() => actions.toggle(stay.id)}
                 >
                   <Heart
@@ -524,6 +580,14 @@ export default function Home() {
         </div>
       </header>
       <main className={"wrap " + (detail ? "detail" : "")}>
+        {cloud.failure && (
+          <div className="discoveryNote" role="alert">
+            {cloud.failure}
+            <button className="link" onClick={cloud.retry}>
+              Retry
+            </button>
+          </div>
+        )}
         {view === "home" ? (
           <>
             {" "}
@@ -533,16 +597,32 @@ export default function Home() {
                 collection.
               </p>
             )}{" "}
+            {viewed.length > 0 && (
+              <Rail
+                title="Recently viewed"
+                items={viewed}
+                clear={recent.clear}
+                {...actions}
+              />
+            )}
             {!loaded ? (
-              <div className="empty" role="status">Loading stays…</div>
+              <div className="empty" role="status">
+                Loading stays…
+              </div>
             ) : !all.length ? (
               <div className="empty" role="status">
                 <Art type="results" />
-                <h2>{offline ? "Couldn’t load stays" : "No stays listed yet"}</h2>
+                <h2>
+                  {offline ? "Couldn’t load stays" : "No stays listed yet"}
+                </h2>
                 {offline ? (
-                  <button className="primary" onClick={() => location.reload()}>Try again</button>
+                  <button className="primary" onClick={() => location.reload()}>
+                    Try again
+                  </button>
                 ) : (
-                  <button className="primary" onClick={() => go("mylistings")}>List your stay</button>
+                  <button className="primary" onClick={() => go("mylistings")}>
+                    List your stay
+                  </button>
                 )}
               </div>
             ) : !destinations.length ? (
@@ -613,6 +693,8 @@ export default function Home() {
                 </button>
                 <button
                   className="outline"
+                  disabled={actions.savingDisabled}
+                  aria-pressed={saved.includes(stay.id)}
                   onClick={() => actions.toggle(stay.id)}
                 >
                   <Heart
@@ -837,6 +919,7 @@ export default function Home() {
                 <h1>{heading}</h1>
                 <small aria-live="polite">
                   {count(results.length, "stay")}
+                  {view !== "saved" && area && " in this area"}
                 </small>
               </div>
               {view !== "saved" && (
@@ -849,6 +932,38 @@ export default function Home() {
                 </button>
               )}
             </div>
+            {view === "saved" && !demo && user === null && (
+              <div className="discoveryNote">
+                Saved on this device
+                <button className="link" onClick={() => open("My account")}>
+                  Sign in to sync
+                </button>
+              </div>
+            )}
+            {view === "saved" && imports.length > 0 && (
+              <div className="discoveryNote">
+                {count(imports.length, "stay")} saved on this device
+                <button
+                  className="link"
+                  onClick={async () => {
+                    if (await cloud.change(imports, true))
+                      save({
+                        saved: data.saved.filter((id) => !imports.includes(id)),
+                      });
+                  }}
+                >
+                  Add to my account
+                </button>
+              </div>
+            )}
+            {view !== "saved" && area && (
+              <div className="discoveryNote">
+                <MapIcon size={17} /> Map area
+                <button className="link" onClick={clearArea}>
+                  Show all areas
+                </button>
+              </div>
+            )}
             {view !== "saved" && (
               <Toolbar
                 value={filters}
@@ -859,13 +974,38 @@ export default function Home() {
                 open={() => open("Filters")}
               />
             )}
-            {!results.length ? (
-              missing
-            ) : view === "map" ? (
+            {!loaded ||
+            (view === "saved" &&
+              (user === undefined || (syncing && !cloud.ready))) ? (
+              !cloud.failure && (
+                <div className="empty" role="status">
+                  Loading stays…
+                </div>
+              )
+            ) : view === "map" && matches.length ? (
               <div className="split">
-                <Locator items={results} long={long} nights={duration} />
-                {cardList}
+                <Locator
+                  key={mapVersion}
+                  bounds={area}
+                  searchArea={setArea}
+                  items={matches}
+                  long={long}
+                  nights={duration}
+                />
+                {results.length ? (
+                  cardList
+                ) : (
+                  <div className="empty">
+                    <Art type="results" />
+                    <h2>No stays in this area</h2>
+                    <button className="outline" onClick={clearArea}>
+                      Show all areas
+                    </button>
+                  </div>
+                )}
               </div>
+            ) : !results.length ? (
+              missing
             ) : (
               cardList
             )}
@@ -993,9 +1133,7 @@ export default function Home() {
             ))}
           </div>
           <div className="line">
-            <small>
-              © 2026 StaysNearYou {demo && "· Sample stays"}
-            </small>
+            <small>© 2026 StaysNearYou {demo && "· Sample stays"}</small>
             <div className="row">
               <button onClick={() => go("mylistings")}>My Listings</button>
               <button onClick={() => open("How booking works")}>
@@ -1124,7 +1262,9 @@ export default function Home() {
             <FilterForm
               value={filters}
               items={stays}
-              base={base}
+              base={eligible.filter(
+                (s) => matchesPlace(s, place) && (!area || inArea(s.position, area)),
+              )}
               long={long}
               apply={(next) => {
                 setFilters(next);
@@ -1140,7 +1280,10 @@ export default function Home() {
                 aria-label="Destination"
                 placeholder="Search town or neighbourhood"
                 value={place}
-                onChange={(e) => where(e.target.value)}
+                onChange={(e) => {
+                  clearArea();
+                  where(e.target.value);
+                }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
                     if (dates[0] && !dates[1]) open("Search dates");
@@ -1149,21 +1292,24 @@ export default function Home() {
                 }}
               />
               <div className="choices">
-                {[...new Set([...destinations, ...stays.map((s) => s.area)])]
-                  .filter((c) => c.toLowerCase().includes(place.toLowerCase()))
-                  .slice(0, 4)
-                  .map((city) => (
+                {suggestions(refine(eligible, long, filters), place).map(
+                  ({ label, city, count: total }) => (
                     <button
-                      key={city}
+                      key={label}
                       onClick={() => {
-                        where(city);
+                        clearArea();
+                        where(label);
                         open("Search dates");
                       }}
                     >
-                      <MapPin />
-                      {city}
+                      <span className="placeGlyph">
+                        {city ? <MapPin size={18} /> : <Compass size={18} />}
+                      </span>
+                      <span>{label}</span>
+                      <small>{count(total, "stay")}</small>
                     </button>
-                  ))}
+                  ),
+                )}
               </div>
               <button className="datebox" onClick={() => open("Search dates")}>
                 <span>{iso(dates)}</span>

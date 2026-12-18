@@ -1,19 +1,22 @@
-import { useEffect, useRef } from "react";
+import { memo, useEffect, useRef, useState } from "react";
+import { Search } from "lucide-react";
+import type { Bounds } from "@/lib/discovery";
 import L from "leaflet";
 import { Stay, money } from "@/lib/stays";
 
-export default function Locator({
-  items,
-  long,
-  nights = 0,
-  pin,
-}: {
+type Props = {
   items: Stay[];
   long: boolean;
   nights?: number;
   pin?: [number, number];
-}) {
+  searchArea?: (area: Bounds) => void;
+  bounds?: Bounds;
+};
+
+function Locator({ items, long, nights = 0, pin, searchArea, bounds }: Props) {
   const ref = useRef<HTMLDivElement>(null);
+  const [pending, setPending] = useState<Bounds>();
+  const initial = useRef(bounds);
   useEffect(() => {
     const map = L.map(ref.current!, { scrollWheelZoom: false });
     const tile = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -25,10 +28,25 @@ export default function Locator({
       ref.current?.setAttribute("data-error", "Map tiles unavailable");
     });
     const points = pin ? [pin] : items.map((s) => s.position);
-    map.fitBounds(L.latLngBounds(points), {
-      maxZoom: pin ? 17 : 13,
-      padding: [60, 60],
-    });
+    const area = initial.current;
+    if (area)
+      map.fitBounds(
+        [
+          [area[0], area[1]],
+          [area[2], area[3]],
+        ],
+        { maxZoom: 19 },
+      );
+    else
+      map.fitBounds(L.latLngBounds(points), {
+        maxZoom: pin ? 17 : 13,
+        padding: [60, 60],
+      });
+    if (searchArea)
+      map.on("moveend", () => {
+        const b = map.getBounds();
+        setPending([b.getSouth(), b.getWest(), b.getNorth(), b.getEast()]);
+      });
     const pins = L.layerGroup().addTo(map);
     function renderPins() {
       pins.clearLayers();
@@ -115,12 +133,53 @@ export default function Locator({
       observer.disconnect();
       map.remove();
     };
-  }, [items, long, pin, nights]);
-  return (
+  }, [items, long, pin, nights, searchArea]);
+  const canvas = (
     <div
       ref={ref}
       className="locator"
       aria-label={pin ? "Arrival map" : "Approximate areas"}
     />
   );
+  if (!searchArea) return canvas;
+  return (
+    <div className="areaMap">
+      {canvas}
+      {pending && (
+        <button
+          className="outline searchArea"
+          onClick={() => {
+            initial.current = pending;
+            searchArea(pending);
+            setPending(undefined);
+          }}
+        >
+          <Search size={16} /> Search this area
+        </button>
+      )}
+    </div>
+  );
 }
+
+// Preserve the Leaflet viewport when a heart, dialog or result count changes.
+export default memo(
+  Locator,
+  (a, b) =>
+    a.long === b.long &&
+    a.nights === b.nights &&
+    a.pin === b.pin &&
+    a.searchArea === b.searchArea &&
+    a.items.length === b.items.length &&
+    a.items.every((s, i) => {
+      const next = b.items[i];
+      return (
+        s === next ||
+        (s.id === next.id &&
+          s.name === next.name &&
+          s.rate === next.rate &&
+          s.monthly === next.monthly &&
+          s.position[0] === next.position[0] &&
+          s.position[1] === next.position[1])
+      );
+    }),
+);

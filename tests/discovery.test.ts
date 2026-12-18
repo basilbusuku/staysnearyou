@@ -7,7 +7,55 @@ import {
   nights,
   filterCount,
   invalidBudget,
+  matchesPlace,
+  suggestions,
+  inArea,
+  remember,
 } from "../src/lib/discovery";
+
+test("suggestions rank towns and distinguish matching neighbourhoods", () => {
+  const rows = [stays[0], { ...stays[0], city: "Nakuru" }, stays[1]];
+  equal(suggestions(rows, "nai")[0].label, "Nairobi");
+  equal(suggestions(rows, "nai")[0].count, 2);
+  equal(suggestions(rows, "KILI").length, 2);
+  const selected = suggestions(rows, "nai  kil")[0].label;
+  deepEqual(
+    rows.filter((s) => matchesPlace(s, selected)),
+    [stays[0]],
+  );
+  equal(matchesPlace(stays[0], "náirobi, KiLi"), true);
+  equal(matchesPlace(stays[0], "Kilimani nakuru"), false);
+  deepEqual(suggestions([], "nairobi"), []);
+});
+
+test("map edges are inclusive and preserve filtered prices and capacity", () => {
+  const region = [-2, 36, -1, 37] as const;
+  equal(inArea([-1, 36], [...region]), true);
+  equal(inArea([-2, 37], [...region]), true);
+  const eligible = refine(
+    stays.filter((s) => s.guests >= 2),
+    false,
+    { ...defaults, max: "7000" },
+  );
+  const visible = eligible.filter((s) => inArea(s.position, [...region]));
+  equal(visible.length > 0, true);
+  equal(
+    visible.every(
+      (s) => s.city === "Nairobi" && s.guests >= 2 && s.rate <= 7000,
+    ),
+    true,
+  );
+  equal(inArea([-4, 39], [...region]), false);
+});
+
+test("recent history keeps the last twelve unique listings in visit order", () => {
+  const ids = Array.from({ length: 16 }, (_, i) => i).reduce<number[]>(
+    remember,
+    [],
+  );
+  deepEqual(remember(ids, 6), [6, 15, 14, 13, 12, 11, 10, 9, 8, 7, 5, 4]);
+  equal(ids[0], 15);
+});
 
 test("filter price, room count, type and amenities together without changing the input", () => {
   const items = stays.slice(0, 8);

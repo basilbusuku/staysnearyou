@@ -22,7 +22,15 @@ Confirm or decline under Booking enquiries in My Listings. Confirmation immediat
 
 For automatic email notifications set `RESEND_API_KEY` and `ENQUIRY_FROM` in Supabase Edge Function Secrets using a verified Resend sender. The `notify-host` function uses the scheduler token and the owner's verified Auth email. The database queues delivery on submission and confirmation. Retries run every five minutes with backoff, up to eight attempts within twelve hours. Configuring the sender can release queued mail in this window. No guest contact data is sent to an email address supplied as the listing recipient by a browser.
 
-Production shows an empty catalogue until the first stay is approved. For local previews only, set `NEXT_PUBLIC_SHOW_SAMPLE_STAYS=true` before building. Sample requests and saved IDs use local storage under `sny-preview-v1`. Console and signed-in trips use Supabase.
+Production shows an empty catalogue until the first stay is approved. For local previews only, set `NEXT_PUBLIC_SHOW_SAMPLE_STAYS=true` before building. Sample requests and guest saves use local storage under `sny-preview-v1`. Console and signed-in trips use Supabase.
+
+## Property discovery
+
+Move or zoom the map and choose **Search this area**. The list keeps that area until you clear it or start a new destination search. Map filtering uses approximate public coordinates. Suggestions count stays matching the selected dates, guest count, stay type and filters.
+
+Signed-in saves for real listings use `public.saved_stays` with owner-only access. The app refreshes on focus, on return to the tab and every 30 seconds while visible. Signed-out visitors can import device saves from Saved after signing in. Sample saves always stay local. Recently viewed stores up to 12 IDs on the device, separately for each account, with a Clear history action.
+
+Run `tests/saved.sql` as a single transaction against a migrated test database to verify account isolation, duplicate handling, unpublished listing rejection and removal.
 
 Run `npx tsx --test tests/*.test.ts`, `npm run lint` and `npm run build` before release. See [the security audit](SECURITY-AUDIT.md) for the password policy and outstanding launch checks.
 

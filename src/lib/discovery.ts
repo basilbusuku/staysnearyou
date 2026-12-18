@@ -1,5 +1,71 @@
 import type { Range, Stay } from "./stays";
 
+export type Bounds = [south: number, west: number, north: number, east: number];
+export function inArea([lat, lng]: Stay["position"], [s, w, n, e]: Bounds) {
+  return lat >= s && lat <= n && lng >= w && lng <= e;
+}
+
+const normalize = (s: string) =>
+  s
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+
+export function matchesPlace(stay: Stay, query: string) {
+  const text = normalize(
+    [stay.area, stay.city, stay.kind, stay.name].join(" "),
+  );
+  return normalize(query)
+    .split(" ")
+    .every((word) => text.includes(word));
+}
+
+export function suggestions(items: Stay[], query: string) {
+  const q = normalize(query);
+  const places = new Map<
+    string,
+    { label: string; city: string; count: number; rank: number }
+  >();
+  function add(label: string, city: string) {
+    const key = normalize(label);
+    if (!key || !q.split(" ").every((word) => key.includes(word))) return;
+    const prior = places.get(key);
+    if (prior) {
+      prior.count++;
+      return;
+    }
+    const rank = !q
+      ? city
+        ? 1
+        : 0
+      : key === q
+        ? 0
+        : key.startsWith(q)
+          ? 1
+          : normalize(label.split(",")[0]).includes(q)
+            ? 2
+            : 3;
+    places.set(key, { label, city, count: 1, rank });
+  }
+  for (const stay of items) {
+    add(stay.city, "");
+    if (stay.area && normalize(stay.area) !== normalize(stay.city))
+      add(stay.area + ", " + stay.city, stay.city);
+  }
+  return [...places.values()]
+    .sort(
+      (a, b) =>
+        a.rank - b.rank || b.count - a.count || a.label.localeCompare(b.label),
+    )
+    .slice(0, 5);
+}
+
+export function remember(ids: number[], id: number) {
+  return [id, ...ids.filter((n) => n !== id)].slice(0, 12);
+}
+
 export const defaults = {
   min: "",
   max: "",
