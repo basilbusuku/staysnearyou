@@ -1409,3 +1409,55 @@ aside > .rate small:last-child {
     font-size: 12px;
   }
 }
+
+.verifiedHost {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #00644e;
+  font-weight: 600;
+}
+.bookingHelp button {
+  width: 100%;
+  font-weight: 600;
+  min-height: 44px;
+}
+.bookingHelp .row svg,
+.bookingGuide svg {
+  color: var(--accent);
+}
+.bookingGuide > div,
+.sharePreview {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding-block: 16px;
+  border-top: 1px solid var(--line);
+}
+.bookingGuide p {
+  margin: 5px 0 0;
+  color: #555;
+  line-height: 1.55;
+}
+.sharePreview {
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.sharePreview > div:first-child {
+  width: 76px;
+  height: 66px;
+  position: relative;
+  flex: none;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.sharePreview small {
+  display: block;
+  margin-top: 5px;
+}
+footer .row {
+  flex-wrap: wrap;
+}
+.viewer:has(img:only-of-type) button:disabled {
+  visibility: hidden;
+}

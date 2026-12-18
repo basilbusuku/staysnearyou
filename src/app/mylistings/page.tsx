@@ -10,6 +10,9 @@ import {
   CalendarCheck,
   Ellipsis,
   House,
+  BadgeCheck,
+  Clock3,
+  ShieldCheck,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -33,7 +36,12 @@ function Dashboard({ user }: { user: User }) {
   const [confirm, ask] = useState(false);
   const [busy, wait] = useState(false);
   const [error, tell] = useState("");
-  const [access, setAccess] = useState<{ admin: boolean; active: boolean }>();
+  const [access, setAccess] = useState<{
+    admin: boolean;
+    active: boolean;
+    verified: boolean;
+    requested: string | null;
+  }>();
   const load = useCallback(async () => {
     const result = await createClient().rpc("account_access");
     if (result.error) {
@@ -63,12 +71,31 @@ function Dashboard({ user }: { user: User }) {
   }, [user.id]);
   useEffect(() => {
     const timer = window.setTimeout(load, 0);
+    const refresh = window.setInterval(() => {
+      if (!document.hidden) void load();
+    }, 60000);
     window.addEventListener("focus", load);
     return () => {
       window.clearTimeout(timer);
+      window.clearInterval(refresh);
       window.removeEventListener("focus", load);
     };
   }, [load]);
+  async function requestVerification() {
+    wait(true);
+    tell("");
+    try {
+      const { error } = await createClient().rpc("request_verification");
+      if (error) throw Error(error.message);
+      await load();
+    } catch (e) {
+      tell(
+        e instanceof Error ? e.message : "Check your connection and try again.",
+      );
+    } finally {
+      wait(false);
+    }
+  }
   async function action(kind: "new" | "pause" | "delete") {
     wait(true);
     tell("");
@@ -152,6 +179,46 @@ function Dashboard({ user }: { user: User }) {
       </div>
       {items && items.length > 0 && (
         <>
+          {access && (
+            <section className="ownerCheck" aria-live="polite">
+              {access.verified ? (
+                <BadgeCheck />
+              ) : access.requested ? (
+                <Clock3 />
+              ) : (
+                <ShieldCheck />
+              )}
+              <div>
+                <strong>
+                  {access.verified
+                    ? "Verified owner"
+                    : access.requested
+                      ? "Verification requested"
+                      : "Owner verification needed"}
+                </strong>
+                <small>
+                  {access.verified
+                    ? "Each stay needs approval before it goes live."
+                    : access.requested
+                      ? "We’ll review your host details. Your listing stays private until approved."
+                      : items.some((l) => l.review === "pending")
+                        ? "Check your host name and WhatsApp number before requesting review."
+                        : "Submit a stay for review to start verification."}
+                </small>
+              </div>
+              {!access.verified &&
+                !access.requested &&
+                items.some((l) => l.review === "pending") && (
+                  <button
+                    className="outline"
+                    onClick={requestVerification}
+                    disabled={busy}
+                  >
+                    Request verification
+                  </button>
+                )}
+            </section>
+          )}
           <Connections items={items} />
           <Inbox items={items} />
         </>

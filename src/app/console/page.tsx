@@ -35,7 +35,7 @@ const sections = {
     label: "Owners",
     metric: "Owners",
     icon: BadgeCheck,
-    statuses: ["unverified", "verified", "suspended"],
+    statuses: ["requested", "unverified", "verified", "suspended"],
   },
   users: {
     label: "Users",
@@ -60,6 +60,7 @@ type Entry = {
   status: string;
   info: {
     verified: boolean;
+    requested: string | null;
     suspended: boolean;
     confirmed: boolean;
     staff: boolean;
@@ -88,7 +89,13 @@ type Entry = {
     listing: number;
   };
 };
-type Response = { rows: Entry[]; total: number; counts: Record<Area, number> };
+type Response = {
+  rows: Entry[];
+  total: number;
+  counts: Record<Area | "requests", number>;
+};
+const units = (n: number, unit: string) =>
+  n + " " + unit + (n === 1 ? "" : "s");
 const actions = {
   approve: "Approve listing",
   reject: "Reject listing",
@@ -293,8 +300,8 @@ function Review({
             <p>
               {i.kind} · {i.area}
               <br />
-              {i.guests} guests · {i.bedrooms} bedrooms · {i.beds} beds ·{" "}
-              {i.baths} baths
+              {units(i.guests, "guest")} · {units(i.bedrooms, "bedroom")} ·{" "}
+              {units(i.beds, "bed")} · {units(i.baths, "bath")}
             </p>
             <strong>
               {[
@@ -345,6 +352,7 @@ function Review({
               <br />
               Last sign-in {i.last ? date(i.last) : "Never"}
             </p>
+            {i.requested && <p>Verification requested {date(i.requested)}</p>}
             {!!i.count && (
               <p>
                 {i.count} {i.count === 1 ? "listing" : "listings"} ·{" "}
@@ -474,9 +482,24 @@ function Dashboard() {
         {areas.map((k) => (
           <button key={k} aria-pressed={area === k} onClick={() => change(k)}>
             {sections[k].label}
+            {k === "owners" && !!result?.counts.requests && (
+              <span className="cCount" title="Verification requests">
+                {result.counts.requests}
+              </span>
+            )}
           </button>
         ))}
       </div>
+      {area === "owners" &&
+        !!result?.counts.requests &&
+        filter !== "requested" && (
+          <button
+            className="link cRequests"
+            onClick={() => change("owners", "", "requested")}
+          >
+            Review {units(result.counts.requests, "verification request")}
+          </button>
+        )}
       <div className="cTools">
         <label>
           <Search size={18} />

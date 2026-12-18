@@ -10,6 +10,11 @@ import { WhatsApp } from "./whatsapp";
 import dynamic from "next/dynamic";
 import {
   Search,
+  BadgeCheck,
+  CircleHelp,
+  CalendarCheck,
+  Copy,
+  MessageCircle,
   Heart,
   Menu,
   CircleUserRound,
@@ -332,6 +337,8 @@ export default function Home() {
     return () => window.removeEventListener("keydown", move);
   }, [modal, photos.length]);
   const contact = () => open(valid ? "Your details" : "Choose dates");
+  const shareLink =
+    modal === "Share stay" && stay ? location.origin + "/#stay/" + stay.id : "";
   const detail = !!stay;
   const booking = modal === "Choose dates" ? stay : undefined;
   const small = compact || view !== "home";
@@ -390,9 +397,9 @@ export default function Home() {
       {clash && <p role="alert">These nights are taken</p>}
       <button className="primary full" onClick={contact}>
         <WhatsApp />
-        Enquire on WhatsApp
+        Enquire with host
       </button>
-      <small>Host confirmation required</small>
+      <small>Host confirmation required · No payment here</small>
     </>
   );
   const queue = trips
@@ -627,7 +634,9 @@ export default function Home() {
                 }}
               >
                 <LayoutGrid />
-                Show all {photos.length} photos
+                {photos.length === 1
+                  ? "View photo"
+                  : "Show all " + photos.length + " photos"}
               </button>
             </div>
             <div className="stayJumps">
@@ -671,6 +680,12 @@ export default function Home() {
                   <span className="avatar">{stay.host[0]}</span>
                   <div>
                     <h3>Hosted by {stay.host}</h3>
+                    {stay.verified && (
+                      <small className="verifiedHost">
+                        <BadgeCheck size={16} />
+                        Verified owner
+                      </small>
+                    )}
                     {!stay.photos && <small>Sample listing</small>}
                   </div>
                 </section>
@@ -737,6 +752,18 @@ export default function Home() {
                     )}
                   </section>
                 )}
+                <section className="bookingHelp">
+                  <button
+                    className="line"
+                    onClick={() => open("How booking works")}
+                  >
+                    <span className="row">
+                      <CalendarCheck size={21} />
+                      How booking works
+                    </span>
+                    <ChevronRight size={18} />
+                  </button>
+                </section>
                 <section id="location">
                   <h2>Where you’ll be</h2>
                   <p>
@@ -783,7 +810,7 @@ export default function Home() {
                 {valid ? (
                   <>
                     <WhatsApp />
-                    WhatsApp
+                    Enquire
                   </>
                 ) : (
                   "Check dates"
@@ -959,6 +986,9 @@ export default function Home() {
             </small>
             <div className="row">
               <button onClick={() => go("mylistings")}>My Listings</button>
+              <button onClick={() => open("How booking works")}>
+                Booking help
+              </button>
               <span>English · KES</span>
             </div>
           </div>
@@ -980,6 +1010,46 @@ export default function Home() {
       )}
       {modal && (
         <Sheet close={() => show("")} title={modal}>
+          {modal === "How booking works" && (
+            <div className="bookingGuide">
+              <div>
+                <MessageCircle />
+                <div>
+                  <h3>Ask the host</h3>
+                  <p>
+                    Select dates and guests, then send your details. The host
+                    receives your enquiry in My Listings and can reply on
+                    WhatsApp.
+                  </p>
+                </div>
+              </div>
+              <div>
+                <CalendarCheck />
+                <div>
+                  <h3>Confirm the details</h3>
+                  <p>
+                    Check the total price, cancellation terms and check-in time
+                    with the host. StaysNearYou doesn’t collect payments. Your
+                    stay is booked when the host confirms.
+                  </p>
+                </div>
+              </div>
+              <div>
+                <Navigation />
+                <div>
+                  <h3>Find your stay</h3>
+                  <p>
+                    Sign in before you enquire to unlock directions in My Trips
+                    after confirmation. If you enquire as a guest, ask the host
+                    for directions.
+                  </p>
+                </div>
+              </div>
+              <button className="outline full" onClick={() => show("")}>
+                Got it
+              </button>
+            </div>
+          )}
           {modal === "Reset password" && (
             <AuthForm
               recover
@@ -1026,6 +1096,10 @@ export default function Home() {
               <button onClick={() => go("mylistings")}>
                 <CircleUserRound />
                 My Listings
+              </button>
+              <button onClick={() => open("How booking works")}>
+                <CircleHelp />
+                Booking help
               </button>
               <button onClick={() => go("console")}>
                 <LayoutGrid />
@@ -1141,6 +1215,7 @@ export default function Home() {
             >
               <Photo id={photos[photo]} alt={"Photo " + (photo + 1)} large />
               <button
+                disabled={photos.length < 2}
                 aria-label="Previous photo"
                 className="round"
                 onClick={() => see((photo + photos.length - 1) % photos.length)}
@@ -1148,6 +1223,7 @@ export default function Home() {
                 <ChevronLeft />
               </button>
               <button
+                disabled={photos.length < 2}
                 aria-label="Next photo"
                 className="round"
                 onClick={() => see((photo + 1) % photos.length)}
@@ -1159,26 +1235,58 @@ export default function Home() {
               </span>
             </div>
           )}
-          {modal === "Share stay" && (
+          {modal === "Share stay" && stay && (
             <>
+              <div className="sharePreview">
+                <div>
+                  <Photo id={stay.photo} alt={stay.name} />
+                </div>
+                <div>
+                  <strong>{stay.name}</strong>
+                  <small>
+                    {stay.area}, {stay.city}
+                  </small>
+                </div>
+              </div>
               <input
                 readOnly
-                value={location.href}
+                aria-label="Stay link"
+                value={shareLink}
                 onFocus={(e) => e.target.select()}
               />
               <button
                 className="primary full"
                 onClick={async () => {
                   try {
-                    await navigator.clipboard.writeText(location.href);
+                    await navigator.clipboard.writeText(shareLink);
                     tell("Copied");
                   } catch {
                     tell("Select the link to copy");
                   }
                 }}
               >
+                <Copy />
                 Copy link
               </button>
+              {typeof navigator.share === "function" && (
+                <button
+                  className="outline full"
+                  onClick={async () => {
+                    try {
+                      await navigator.share({
+                        title: stay.name,
+                        url: shareLink,
+                      });
+                    } catch (e) {
+                      if (!(e instanceof Error && e.name === "AbortError"))
+                        tell("Use Copy link to share this stay.");
+                    }
+                  }}
+                >
+                  <Share />
+                  Share via device
+                </button>
+              )}
             </>
           )}
           {modal === "Your details" && quote}

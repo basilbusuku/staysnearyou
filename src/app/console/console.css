@@ -146,7 +146,23 @@
   background: #e1f6ef;
   color: #006c54;
 }
-.cBadge:is([data-value="pending"], [data-value="unverified"]) {
+.cCount {
+  background: #00745e;
+  color: white;
+  font-size: 11px;
+  border-radius: 20px;
+  padding: 2px 6px;
+  margin-left: 4px;
+}
+.cRequests {
+  margin-top: 16px;
+  color: #006951;
+}
+.cBadge:is(
+  [data-value="pending"],
+  [data-value="unverified"],
+  [data-value="requested"]
+) {
   background: #fff3da;
   color: #835100;
 }

@@ -8,6 +8,7 @@ import {
   Heart,
   Star,
   ArrowRight,
+  BadgeCheck,
 } from "lucide-react";
 import Image from "next/image";
 import {
@@ -234,7 +235,14 @@ export function Card({
       <a href={"#stay/" + s.id}>
         <div className="pic">
           <Photo id={s.photo} alt={s.name} />
-          {s.rating >= 4.96 && <span className="badge">Guest favourite</span>}
+          {s.verified ? (
+            <span className="badge verifiedHost">
+              <BadgeCheck size={14} />
+              Verified
+            </span>
+          ) : (
+            s.rating >= 4.96 && <span className="badge">Guest favourite</span>
+          )}
         </div>
         <strong>{s.name}</strong>
         <div className="meta">

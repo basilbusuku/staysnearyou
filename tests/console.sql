@@ -39,11 +39,30 @@ begin
   if not exists(select from public.catalog() x where x->>'id'='-102') then raise exception 'not published'; end if;
   perform public.submit_enquiry('00000000-0000-4000-8000-000000000053',-102,'Console Guest','254700000000',null,current_date+10,current_date+13,2,false);
   if public.console_rows('enquiries','Console Guest','pending')->>'total'<>'1' then raise exception 'monitoring failed'; end if;
+  if not exists(select from public.catalog() x where x->>'id'='-102' and x->>'verified'='true') then raise exception 'missing verified badge'; end if;
+  perform public.moderate('unverify','00000000-0000-4000-8000-000000000052','Internal test reason');
+end $$;
+set local request.jwt.claim.sub='00000000-0000-4000-8000-000000000052';
+do $$ begin
+  if public.account_access()->>'active'<>'true' or public.account_access()->>'verified'<>'false' then raise exception 'owner state';end if;
+  if not exists(select from public.listings where id=-102 and review='pending' and not published) then raise exception 'revocation';end if;
+  perform public.request_verification();
+  perform public.request_verification();
+  if public.account_access()->>'requested' is null then raise exception 'missing request'; end if;
+end $$;
+set local request.jwt.claim.sub='00000000-0000-4000-8000-000000000051';
+do $$ declare v timestamptz; begin
+  if public.console_rows('owners','applicant','requested')->>'total'<>'1' then raise exception 'request queue'; end if;
+  perform public.moderate('verify','00000000-0000-4000-8000-000000000052');
+  if public.console_rows('owners','applicant','requested')->>'total'<>'0' then raise exception 'queue not cleared'; end if;
+  v:=(public.console_rows('listings','Test review','pending')#>>'{rows,0,created}')::timestamptz;
+  perform public.moderate('approve','-102','',v);
   perform public.moderate('suspend','00000000-0000-4000-8000-000000000052','Review');
   if exists(select from public.catalog() x where x->>'id'='-102') then raise exception 'suspended still public'; end if;
 end $$;
 set local request.jwt.claim.sub='00000000-0000-4000-8000-000000000052';
 do $$ begin
+  begin perform public.request_verification();raise exception 'suspension bypass';exception when raise_exception then if sqlerrm not like 'An active account%' then raise; end if;end;
   if exists(select from public.listings where id=-102) then raise exception 'suspension failed'; end if;
 end $$;
 set local request.jwt.claim.sub='00000000-0000-4000-8000-000000000051';
@@ -51,5 +70,7 @@ select public.moderate('restore','00000000-0000-4000-8000-000000000052');
 set local request.jwt.claim.sub='00000000-0000-4000-8000-000000000052';
 update public.listings set name='Edited' where id=-102;
 do $$ begin if not exists(select from public.listings where id=-102 and review='draft' and not published) then raise exception 'editing failed'; end if; end $$;
+reset role;
+do $$ begin if (select count(*) from private.moderation_log where actor='00000000-0000-4000-8000-000000000052' and action='request_verification')<>1 then raise exception 'duplicate requests';end if;end $$;
 select 'Console tests passed' as result;
 rollback;

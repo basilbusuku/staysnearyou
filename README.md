@@ -59,3 +59,7 @@ In Owners, check the host details and independently verify identity and permissi
 Suspension blocks hosting and signed-in enquiry submission. Guests can still use public features, including anonymous enquiries. Admins monitor enquiries without changing booking decisions. The record of moderation decisions in `private.moderation_log` stores actor, action, subject, reason and time. Keep internal reasons concise and avoid collecting sensitive documents.
 
 Run `tests/console.sql` as one transaction against a Supabase test database with all migrations applied. It rolls back the fixtures and notification jobs.
+
+### Verification requests
+
+An active owner with a pending stay can use Request verification in My Listings. Requests appear in Console under Owners > Requested. Repeated requests are idempotent. The owner sees the review status but never the internal reason for revocation. Verify identity and listing authority before confirming. Reverification does not automatically publish a listing. Existing confirmed bookings retain their original dates and directions during revocation.

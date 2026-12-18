@@ -157,7 +157,7 @@ export default function Enquiry({
           {stay.phone
             ? "Next sends your enquiry and contact details to " +
               stay.host +
-              "."
+              ". No payment is taken."
             : "Sample stay. Your contact details won’t be sent or saved."}
         </small>
         {stay.stale && (

@@ -1,3 +1,29 @@
+.ownerCheck {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 14px;
+  padding: 18px;
+  border-radius: 18px;
+  background: #eff8f5;
+  margin: 0 0 20px;
+}
+.ownerCheck > svg {
+  color: var(--accent);
+}
+.ownerCheck small {
+  display: block;
+  margin-top: 3px;
+}
+@media (max-width: 650px) {
+  .ownerCheck {
+    grid-template-columns: auto 1fr;
+    align-items: start;
+  }
+  .ownerCheck button {
+    grid-column: 1/-1;
+  }
+}
 .reviewNote {
   background: #fff6e6;
   border-radius: 12px;
