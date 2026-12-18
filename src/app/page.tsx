@@ -137,7 +137,8 @@ export default function Home() {
       window.removeEventListener("focus", refresh);
     };
   }, [router]);
-  const all = catalog.length ? catalog : samples;
+  const demo = process.env.NEXT_PUBLIC_SHOW_SAMPLE_STAYS === "true" && loaded && !offline && !catalog.length;
+  const all = demo ? samples : catalog;
   const stay =
     view === "stay" ? all.find((s) => s.id === Number(num)) : undefined;
   const [data, update] = useState(initial);
@@ -146,9 +147,7 @@ export default function Home() {
     ? !stay.rate || (!!stay.monthly && monthlyMode)
     : monthlyMode;
   const stays = all.filter((s) => (long ? s.monthly : s.rate));
-  const destinations = catalog.length
-    ? [...new Set(stays.map((s) => s.city))]
-    : cities;
+  const destinations = demo ? cities : [...new Set(stays.map((s) => s.city))];
   const [place, where] = useState("");
   const [filters, setFilters] = useState(defaults);
   const [sort, order] = useState("");
@@ -227,7 +226,8 @@ export default function Home() {
     mode(i === 1);
     reset();
   }
-  const { saved, trips, calendar } = data;
+  const { saved } = data;
+  const { trips, calendar } = demo ? data : initial;
   const actions = {
     long,
     saved,
@@ -527,13 +527,25 @@ export default function Home() {
         {view === "home" ? (
           <>
             {" "}
-            {offline && (
+            {offline && catalog.length > 0 && (
               <p role="alert">
                 Live stays are unavailable. Showing the last available
                 collection.
               </p>
             )}{" "}
-            {!destinations.length ? (
+            {!loaded ? (
+              <div className="empty" role="status">Loading stays…</div>
+            ) : !all.length ? (
+              <div className="empty" role="status">
+                <Art type="results" />
+                <h2>{offline ? "Couldn’t load stays" : "No stays listed yet"}</h2>
+                {offline ? (
+                  <button className="primary" onClick={() => location.reload()}>Try again</button>
+                ) : (
+                  <button className="primary" onClick={() => go("mylistings")}>List your stay</button>
+                )}
+              </div>
+            ) : !destinations.length ? (
               <div className="empty">
                 <Art type="results" />
                 <h2>No {long ? "monthly" : "nightly"} stays yet</h2>
@@ -969,7 +981,7 @@ export default function Home() {
       </main>
       <footer>
         <div className="wrap">
-          <h2>Explore Kenya</h2>
+          {destinations.length > 0 && <h2>Explore Kenya</h2>}
           <div className="links">
             {destinations.map((city) => (
               <button key={city} onClick={() => browse(city)}>
@@ -982,7 +994,7 @@ export default function Home() {
           </div>
           <div className="line">
             <small>
-              © 2026 StaysNearYou {!catalog.length && "· Sample stays"}
+              © 2026 StaysNearYou {demo && "· Sample stays"}
             </small>
             <div className="row">
               <button onClick={() => go("mylistings")}>My Listings</button>

@@ -4,6 +4,7 @@ import { useState, useEffect, type FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
 import { Eye, EyeOff, ArrowRight, MailCheck, LogOut } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { checkNewPassword, minimumPasswordLength } from "@/lib/password";
 
 export function useAccount() {
   const [user, set] = useState<User | null>();
@@ -40,6 +41,7 @@ export function AuthForm({
   }
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (busy) return;
     const values = new FormData(e.currentTarget);
     const email = String(values.get("email") ?? "").trim();
     const password = String(values.get("password") ?? "");
@@ -48,6 +50,8 @@ export function AuthForm({
     wait(true);
     warn("");
     try {
+      if (mode === "New password" || mode === "Create account")
+        await checkNewPassword(password);
       if (mode === "New password") {
         const { error } = await auth.updateUser({ password });
         if (error) throw error;
@@ -140,13 +144,13 @@ export function AuthForm({
               key={mode}
               name="password"
               type={visible ? "text" : "password"}
-              minLength={mode === "Sign in" ? 1 : 8}
+              minLength={mode === "Sign in" ? 1 : minimumPasswordLength}
               required
               autoComplete={
                 mode === "Sign in" ? "current-password" : "new-password"
               }
               placeholder={
-                mode === "Sign in" ? "Enter password" : "At least 8 characters"
+                mode === "Sign in" ? "Enter password" : "At least 12 characters"
               }
             />
             <button
@@ -167,6 +171,9 @@ export function AuthForm({
         >
           Forgot password?
         </button>
+      )}
+      {(mode === "New password" || mode === "Create account") && (
+        <small>We check for breaches with Have I Been Pwned using only a short hash prefix.</small>
       )}
       {error && <p role="alert">{error}</p>}
       <button type="submit" className="primary full" disabled={busy}>

@@ -20,7 +20,9 @@ Confirm or decline under Booking enquiries in My Listings. Confirmation immediat
 
 For automatic email notifications set `RESEND_API_KEY` and `ENQUIRY_FROM` in Supabase Edge Function Secrets using a verified Resend sender. The `notify-host` function uses the scheduler token and the owner's verified Auth email. The database queues delivery on submission and confirmation. Retries run every five minutes with backoff, up to eight attempts within twelve hours. Configuring the sender can release queued mail in this window. No guest contact data is sent to an email address supplied as the listing recipient by a browser.
 
-The catalogue uses sample photography when there are no published stays. Trips, the sample host decision screen, directions and Console are previews only. Sample requests and saved IDs use local storage under `sny-preview-v1`.
+Production shows an empty catalogue until the first stay is approved. For local previews only, set `NEXT_PUBLIC_SHOW_SAMPLE_STAYS=true` before building. Sample requests and saved IDs use local storage under `sny-preview-v1`. Console and signed-in trips use Supabase.
+
+Run `npx tsx --test tests/*.test.ts`, `npm run lint` and `npm run build` before release. See [the security audit](SECURITY-AUDIT.md) for the password policy and outstanding launch checks.
 
 ## Calendar imports
 

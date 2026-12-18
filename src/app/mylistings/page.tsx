@@ -117,6 +117,7 @@ function Dashboard({ user }: { user: User }) {
           .eq("id", selected.id)
           .select("id")
           .single();
+        if (error?.code === "P0001") throw new Error(error.message);
         if (error) throw error;
         if (kind === "delete" && selected.photos.length) {
           const { error } = await db.storage

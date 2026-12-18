@@ -646,7 +646,7 @@ export default function Editor({
             <p>{l.description}</p>
             <p>{l.amenities.join(" · ")}</p>
             <small>
-              {l.host} · +{l.phone} will be visible to guests.
+              Guests see {l.host}. Your WhatsApp number stays private on the listing.
             </small>
           </>
         )}

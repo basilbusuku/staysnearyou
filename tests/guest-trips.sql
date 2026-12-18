@@ -15,12 +15,28 @@ select public.submit_enquiry('00000000-0000-4000-8000-000000000041',-100,'Test G
 do $$ begin if (select count(*) from public.guest_trips())<>1 or exists(select 1 from public.guest_trips() t where t->>'pin' is not null) then raise exception 'premature location disclosure';end if;end $$;
 set local request.jwt.claim.sub='';
 set local role anon;
+do $$ begin
+ if not exists(select from public.catalog() c where c->>'id'='-100'
+   and not (c ?| array['phone','email','lat','lng','feed','owner'])) then
+   raise exception 'catalog privacy regression';
+ end if;
+end $$;
 select public.submit_enquiry('00000000-0000-4000-8000-000000000042',-100,'Test Guest','254700000001','test@example.invalid',current_date+11,current_date+15,1,false);
 set local role authenticated;
 set local request.jwt.claim.sub='00000000-0000-4000-8000-000000000012';
 do $$ begin if exists(select from public.enquiries where listing_id=-100) then raise exception 'owner isolation failed'; end if; end $$;
 set local request.jwt.claim.sub='00000000-0000-4000-8000-000000000011';
 update public.enquiries set status='confirmed' where id='00000000-0000-4000-8000-000000000041';
+do $$ begin
+ begin
+   delete from public.listings where id=-100;
+   raise exception 'removed booked listing';
+ exception when raise_exception then if sqlerrm not like 'Resolve active%' then raise; end if; end;
+ begin
+   update public.listings set lat=-1.31 where id=-100;
+   raise exception 'changed confirmed pin';
+ exception when raise_exception then if sqlerrm not like 'Resolve active%' then raise; end if; end;
+end $$;
 do $$ begin
  begin update public.enquiries set status='confirmed' where id='00000000-0000-4000-8000-000000000042'; raise exception 'Overlap accepted';
  exception when exclusion_violation then null; end;

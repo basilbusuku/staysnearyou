@@ -56,6 +56,7 @@ export async function fetchCatalog(): Promise<Stay[]> {
           {
             ...item,
             photo: photos[0],
+            live: true,
             photos,
             rating: 0,
             rate: item.rate ?? 0,

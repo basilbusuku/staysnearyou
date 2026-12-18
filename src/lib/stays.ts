@@ -132,7 +132,7 @@ export type Stay = {
   position: [number, number];
   photo: number | string;
   photos?: string[];
-  phone?: string;
+  live?: boolean;
   rules?: string;
   description?: string;
   bedrooms?: number;

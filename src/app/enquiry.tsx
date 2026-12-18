@@ -43,7 +43,7 @@ export default function Enquiry({
     if (!name) return tell("Enter your name.");
     if (!phone)
       return tell("Enter a Kenyan number or include your country code.");
-    if (!stay.phone) {
+    if (!stay.live) {
       preview();
       return;
     }
@@ -112,7 +112,7 @@ export default function Enquiry({
             {guests} {guests === 1 ? "guest" : "guests"}
           </div>
         </div>
-        {stay.phone && !user && (
+        {stay.live && !user && (
           <button className="saveTrip" type="button" onClick={() => sign(true)}>
             Sign in to save this trip <ArrowRight size={16} />
           </button>
@@ -154,7 +154,7 @@ export default function Enquiry({
           />
         </label>
         <small>
-          {stay.phone
+          {stay.live
             ? "Next sends your enquiry and contact details to " +
               stay.host +
               ". No payment is taken."

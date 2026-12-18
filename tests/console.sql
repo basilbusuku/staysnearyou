@@ -64,6 +64,7 @@ set local request.jwt.claim.sub='00000000-0000-4000-8000-000000000052';
 do $$ begin
   begin perform public.request_verification();raise exception 'suspension bypass';exception when raise_exception then if sqlerrm not like 'An active account%' then raise; end if;end;
   if exists(select from public.listings where id=-102) then raise exception 'suspension failed'; end if;
+  if exists(select from storage.objects where bucket_id='stay-photos' and name='-102/a.jpg') then raise exception 'suspended photo access'; end if;
 end $$;
 set local request.jwt.claim.sub='00000000-0000-4000-8000-000000000051';
 select public.moderate('restore','00000000-0000-4000-8000-000000000052');

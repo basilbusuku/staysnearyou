@@ -171,7 +171,16 @@ Deno.serve(async (req) => {
     if (!user) return reply({}, 401);
     const { id, calendar } = await req.json();
     if (!Number.isSafeInteger(id)) return reply({}, 400);
-    const { data } = await db
+    // Read as the caller so owner suspension and listing RLS also govern imports.
+    const caller = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_ANON_KEY")!,
+      {
+        global: { headers: { Authorization: "Bearer " + bearer } },
+        auth: { persistSession: false, autoRefreshToken: false },
+      },
+    );
+    const { data } = await caller
       .from("listings")
       .select("id,feed,updated_at")
       .eq("id", id)
