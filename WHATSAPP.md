@@ -14,6 +14,7 @@ Use [Meta’s WhatsApp Business Platform](https://www.postman.com/meta/whatsapp-
 | META_APP_SECRET | App secret for webhook HMAC verification |
 | WHATSAPP_VERIFY_TOKEN | Random verification token matching the webhook settings |
 | WHATSAPP_TEMPLATE_LANGUAGE | Approved template locale, defaults to en_US |
+| WHATSAPP_GRAPH_VERSION | Supported version shown in Meta's API Setup, including the v prefix. Defaults to v27.0 |
 
 Subscribe to the messages field at `https://kkyqysebxbsxavsjbuxd.supabase.co/functions/v1/notify-host`. Never use a public Next.js variable for these secrets. Configure the access token last.
 
@@ -28,6 +29,8 @@ Submit the following two body-only templates with positional text parameters for
 **stay_calendar_reminder**
 
 > Booking confirmed for {{1}} from {{2}} to {{3}}. Please add the reservation to your external calendar and sync it in My Listings.
+
+Use fictional examples for review. For the enquiry use Amina, Kilimani Studio, 2027-04-08, 2027-04-11, 2, Test Guest, +12025550123 and guest@example.com in that order. For the reminder use Kilimani Studio, 2027-04-08 and 2027-04-11.
 
 ## Verification
 

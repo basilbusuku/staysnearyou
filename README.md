@@ -1,5 +1,7 @@
 # StaysNearYou
 
+See [Production notifications](NOTIFICATIONS.md) for Resend, Supabase SMTP and WhatsApp activation.
+
 Next.js App Router, TypeScript, Tailwind CSS and Supabase. See [the design plan](PLAN.md) and [sample photography](PHOTOS.md).
 
 ## My Listings

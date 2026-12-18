@@ -1,4 +1,5 @@
 import { ownerEmail } from "./email.ts";
+import { validResendSignature, emailReceipt } from "./resend.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.120.1";
 import { templateMessage, validSignature } from "./whatsapp.ts";
 
@@ -9,14 +10,17 @@ const db = createClient(
 );
 const key = Deno.env.get("RESEND_API_KEY");
 const from = Deno.env.get("ENQUIRY_FROM");
+const receiptSecret = Deno.env.get("RESEND_WEBHOOK_SECRET");
 const waToken = Deno.env.get("WHATSAPP_ACCESS_TOKEN");
 const sender = Deno.env.get("WHATSAPP_PHONE_NUMBER_ID");
 const business = Deno.env.get("WHATSAPP_BUSINESS_NUMBER");
 const appSecret = Deno.env.get("META_APP_SECRET");
 const verify = Deno.env.get("WHATSAPP_VERIFY_TOKEN");
+const version = Deno.env.get("WHATSAPP_GRAPH_VERSION") || "v27.0";
 const enabled = Boolean(
+  /^v\d+\.\d+$/.test(version) &&
   waToken &&
-  sender &&
+  sender && /^\d+$/.test(sender) &&
   appSecret &&
   verify &&
   business &&
@@ -90,7 +94,7 @@ async function webhook(request: Request) {
           .update({ delivery: status.status })
           .eq("channel", "whatsapp")
           .eq("provider_id", status.id)
-          .neq("delivery", "read");
+          .in("delivery", status.status === "read" ? ["accepted", "delivered"] : ["accepted"]);
         if (error) throw error;
       }
     }
@@ -99,6 +103,29 @@ async function webhook(request: Request) {
 }
 
 Deno.serve(async (request) => {
+  if (new URL(request.url).searchParams.get("provider") === "resend") {
+    if (request.method !== "POST") return new Response(null, { status: 405 });
+    if (!receiptSecret || !request.headers.has("svix-signature"))
+      return new Response(null, { status: 403 });
+    const raw = await request.text();
+    if (!(await validResendSignature(request.headers, raw, receiptSecret)))
+      return new Response(null, { status: 403 });
+    let receipt;
+    try {
+      receipt = emailReceipt(JSON.parse(raw));
+    } catch {
+      return new Response(null, { status: 400 });
+    }
+    if (receipt) {
+      const { error } = await db.from("owner_notifications")
+        .update({ delivery: receipt.delivery })
+        .eq("channel", "email")
+        .eq("provider_id", receipt.id)
+        .in("delivery", receipt.delivery === "delivered" ? ["accepted"] : ["accepted", "delivered"]);
+      if (error) return new Response(null, { status: 500 });
+    }
+    return new Response(null, { status: 204 });
+  }
   if (request.method === "GET" || request.headers.has("x-hub-signature-256"))
     return webhook(request);
   if (request.method !== "POST") return new Response(null, { status: 405 });
@@ -180,7 +207,7 @@ Deno.serve(async (request) => {
           Deno.env.get("WHATSAPP_TEMPLATE_LANGUAGE") || "en_US",
         );
         const res = await fetch(
-          "https://graph.facebook.com/v27.0/" + sender + "/messages",
+          "https://graph.facebook.com/" + version + "/" + sender + "/messages",
           {
             method: "POST",
             headers: {
@@ -194,7 +221,7 @@ Deno.serve(async (request) => {
         const response = await res.json();
         const provider_id = response.messages?.[0]?.id;
         if (res.ok && provider_id) {
-          await db
+          const { error: saveError } = await db
             .from("owner_notifications")
             .update({
               accepted_at: new Date().toISOString(),
@@ -202,6 +229,10 @@ Deno.serve(async (request) => {
               delivery: "accepted",
             })
             .eq("id", job.id);
+          if (saveError) {
+            console.warn("WhatsApp acceptance could not be recorded", job.id);
+            continue;
+          }
           accepted++;
         } else {
           await db
@@ -252,11 +283,22 @@ Deno.serve(async (request) => {
         }),
       });
       if (res.ok) {
-        await db
+        const { id } = await res.json();
+        if (!id) continue;
+        const { error } = await db
           .from("owner_notifications")
-          .update({ accepted_at: new Date().toISOString() })
+          .update({
+            accepted_at: new Date().toISOString(),
+            provider_id: id,
+            delivery: "accepted",
+          })
           .eq("id", job.id);
+        if (error) throw error;
         accepted++;
+      } else {
+        await db.from("owner_notifications")
+          .update({ delivery: "error_" + res.status })
+          .eq("id", job.id);
       }
       await new Promise((resolve) => setTimeout(resolve, 550));
     } catch {
