@@ -49,3 +49,13 @@ The Supabase MCP connection belongs to Codex on the developer machine. It is ind
 Email confirmation and password recovery use Supabase Auth. Local Supabase loads the two HTML files under `supabase/templates` from `config.toml`. Hosted Auth keeps its current templates until you apply the subjects and HTML in Authentication > Email > Templates. Keep the Supabase confirmation URL variable intact. The built-in sender is for development with project team addresses. For local testing allow the exact app origin and the guest and owner paths above, including `/?recovery=1`. Open the email on the same browser that requested it for the PKCE exchange.
 
 The owner HTML and plain text versions ship together when you deploy `notify-host`. Set the optional Edge Function secret `APP_ORIGIN` to the public HTTPS site origin once available to include My Listings links. Leave it unset during local testing. Supabase Auth does not send booking mail.
+
+## Console
+
+Open `/console` and sign in with an existing verified staff account. The legacy `/#console` address also works. Staff membership is a private allowlist of Auth UUIDs. Only a trusted database operator can add or revoke membership. Verify the account first and use its exact UUID. Neither browser metadata nor owner verification grants admin access.
+
+In Owners, check the host details and independently verify identity and permission to list before selecting Verify owner. In Listings, review the submitted photos, details and rates. Approval publishes the stay. Rejection takes the listing offline and shares feedback in My Listings. Editing listing content returns it to draft, while calendar imports preserve the review state. Revoking verification or suspending a user takes published listings offline. Restoring access never automatically republishes them.
+
+Suspension blocks hosting and signed-in enquiry submission. Guests can still use public features, including anonymous enquiries. Admins monitor enquiries without changing booking decisions. The record of moderation decisions in `private.moderation_log` stores actor, action, subject, reason and time. Keep internal reasons concise and avoid collecting sensitive documents.
+
+Run `tests/console.sql` as one transaction against a Supabase test database with all migrations applied. It rolls back the fixtures and notification jobs.

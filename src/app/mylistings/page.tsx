@@ -33,7 +33,18 @@ function Dashboard({ user }: { user: User }) {
   const [confirm, ask] = useState(false);
   const [busy, wait] = useState(false);
   const [error, tell] = useState("");
+  const [access, setAccess] = useState<{ admin: boolean; active: boolean }>();
   const load = useCallback(async () => {
+    const result = await createClient().rpc("account_access");
+    if (result.error) {
+      tell("Could not check account access.");
+      return;
+    }
+    setAccess(result.data);
+    if (!result.data.active) {
+      set([]);
+      return;
+    }
     const { data, error } = await createClient()
       .from("listings")
       .select("*")
@@ -52,7 +63,11 @@ function Dashboard({ user }: { user: User }) {
   }, [user.id]);
   useEffect(() => {
     const timer = window.setTimeout(load, 0);
-    return () => window.clearTimeout(timer);
+    window.addEventListener("focus", load);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("focus", load);
+    };
   }, [load]);
   async function action(kind: "new" | "pause" | "delete") {
     wait(true);
@@ -95,6 +110,13 @@ function Dashboard({ user }: { user: User }) {
       wait(false);
     }
   }
+  if (access && !access.active)
+    return (
+      <div className="empty">
+        <Art type="console" />
+        <h2>Hosting access suspended</h2>
+      </div>
+    );
   if (edit)
     return (
       <Editor
@@ -118,6 +140,13 @@ function Dashboard({ user }: { user: User }) {
         <div>
           <h1>My Listings</h1>
           <small>{user.email}</small>
+          {access?.admin && (
+            <div>
+              <Link href="/console" className="link">
+                Console
+              </Link>
+            </div>
+          )}
         </div>
         {!!items?.length && add}
       </div>
@@ -165,7 +194,14 @@ function Dashboard({ user }: { user: User }) {
                   <ImageIcon />
                 )}
                 <span className="badge">
-                  {l.published ? "Published" : "Draft"}
+                  {
+                    {
+                      approved: "Published",
+                      pending: "In review",
+                      rejected: "Changes requested",
+                      draft: "Draft",
+                    }[l.review]
+                  }
                 </span>
               </button>
               <div className="line">
@@ -196,6 +232,7 @@ function Dashboard({ user }: { user: User }) {
                   .filter(Boolean)
                   .join(" · ")}
               </p>
+              {l.review_note && <p className="reviewNote">{l.review_note}</p>}
               {l.feed && (
                 <small className="row">
                   <CalendarCheck size={15} />

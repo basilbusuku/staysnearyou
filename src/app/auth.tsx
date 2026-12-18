@@ -17,11 +17,13 @@ export function useAccount() {
 }
 
 export function AuthForm({
+  staff = false,
   owner = false,
   recover = false,
   done,
 }: {
   owner?: boolean;
+  staff?: boolean;
   recover?: boolean;
   done: () => void;
 }) {
@@ -99,7 +101,9 @@ export function AuthForm({
     );
   return (
     <form className="authForm" onSubmit={submit}>
-      {["Sign in", "Create account"].includes(mode) ? (
+      {staff && mode === "Sign in" ? (
+        <h3>Admin sign in</h3>
+      ) : ["Sign in", "Create account"].includes(mode) ? (
         <div className="authTabs">
           {["Sign in", "Create account"].map((name) => (
             <button

@@ -79,7 +79,6 @@ const empty: Record<string, string> = {
   saved: "Save a stay you love",
   trips: "Where to next?",
   mylistings: "List your first stay",
-  console: "You’re all caught up",
   results: "No stays found",
   map: "No stays found",
   stay: "Stay not found",
@@ -102,6 +101,9 @@ export default function Home() {
     () => "home",
   );
   const [view, num] = route.split("/");
+  useEffect(() => {
+    if (view === "console") router.replace("/console");
+  }, [router, view]);
   const [catalog, setCatalog] = useState<Stay[]>([]);
   const [loaded, ready] = useState(false);
   const [offline, fail] = useState(false);
@@ -196,8 +198,8 @@ export default function Home() {
       open("My account");
       return;
     }
-    if (next === "mylistings") {
-      router.push("/mylistings");
+    if (next === "mylistings" || next === "console") {
+      router.push("/" + next);
       return;
     }
     show("");
@@ -253,11 +255,9 @@ export default function Home() {
       ? "Saved stays"
       : view === "preview"
         ? "Preview requests"
-        : view === "console"
-          ? "Console"
-          : view === "trips"
-            ? "My trips"
-            : (long ? "Long stays" : "Stays") + " in " + (place || "Kenya");
+        : view === "trips"
+          ? "My trips"
+          : (long ? "Long stays" : "Stays") + " in " + (place || "Kenya");
   const browse = (city: string) => {
     setFilters(defaults);
     order("");
@@ -831,7 +831,12 @@ export default function Home() {
               cardList
             )}
           </>
-        ) : ["trips", "preview", "console"].includes(view) ? (
+        ) : view === "console" ? (
+          <div className="empty">
+            <Art type="console" />
+            Opening Console…
+          </div>
+        ) : ["trips", "preview"].includes(view) ? (
           <div className="workspace">
             <div className="line heading">
               <h1>{heading}</h1>
@@ -863,77 +868,73 @@ export default function Home() {
             {view === "trips" && inbox.length > 0 && (
               <h3>Sample trips on this device</h3>
             )}
-            {view === "console" ? (
-              missing
-            ) : (
-              <>
-                {notice && <p role="status">{notice}</p>}
-                {!inbox.length
-                  ? view === "trips" && user
-                    ? null
-                    : missing
-                  : inbox.map((t) => {
-                      const s = samples[t.id],
-                        pin = landmark[Math.floor(t.id / 8)];
-                      return (
-                        <section className="entry" key={t.index}>
-                          <div className="line">
-                            <a className="link" href={"#stay/" + t.id}>
-                              {s.name}
-                            </a>
-                            {t.status}
+            <>
+              {notice && <p role="status">{notice}</p>}
+              {!inbox.length
+                ? view === "trips" && user
+                  ? null
+                  : missing
+                : inbox.map((t) => {
+                    const s = samples[t.id],
+                      pin = landmark[Math.floor(t.id / 8)];
+                    return (
+                      <section className="entry" key={t.index}>
+                        <div className="line">
+                          <a className="link" href={"#stay/" + t.id}>
+                            {s.name}
+                          </a>
+                          {t.status}
+                        </div>
+                        <p>
+                          {iso(t.dates)} · {count(t.guests, "guest")}
+                        </p>
+                        {view === "preview" ? (
+                          <div className="row">
+                            <button
+                              className="primary"
+                              onClick={() => decide(t.index, "Confirmed")}
+                            >
+                              Confirm
+                            </button>
+                            <button
+                              className="outline"
+                              onClick={() => decide(t.index, "Declined")}
+                            >
+                              Decline
+                            </button>
                           </div>
-                          <p>
-                            {iso(t.dates)} · {count(t.guests, "guest")}
-                          </p>
-                          {view === "preview" ? (
-                            <div className="row">
-                              <button
-                                className="primary"
-                                onClick={() => decide(t.index, "Confirmed")}
-                              >
-                                Confirm
-                              </button>
-                              <button
-                                className="outline"
-                                onClick={() => decide(t.index, "Declined")}
-                              >
-                                Decline
-                              </button>
-                            </div>
-                          ) : t.status === "Confirmed" ? (
-                            <>
-                              <h3>Sample arrival point</h3>
-                              <Locator items={[s]} pin={pin} long={false} />
-                              <a
-                                className="outline"
-                                href={
-                                  "https://www.google.com/maps/dir/?api=1&destination=" +
-                                  pin.join(",") +
-                                  "&travelmode=driving"
-                                }
-                                target="_blank"
-                                rel="noreferrer"
-                              >
-                                <Navigation />
-                                Preview directions
-                              </a>
-                            </>
-                          ) : (
-                            t.status === "Pending" && (
-                              <button
-                                className="link"
-                                onClick={() => go("preview")}
-                              >
-                                Preview host response
-                              </button>
-                            )
-                          )}
-                        </section>
-                      );
-                    })}
-              </>
-            )}
+                        ) : t.status === "Confirmed" ? (
+                          <>
+                            <h3>Sample arrival point</h3>
+                            <Locator items={[s]} pin={pin} long={false} />
+                            <a
+                              className="outline"
+                              href={
+                                "https://www.google.com/maps/dir/?api=1&destination=" +
+                                pin.join(",") +
+                                "&travelmode=driving"
+                              }
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              <Navigation />
+                              Preview directions
+                            </a>
+                          </>
+                        ) : (
+                          t.status === "Pending" && (
+                            <button
+                              className="link"
+                              onClick={() => go("preview")}
+                            >
+                              Preview host response
+                            </button>
+                          )
+                        )}
+                      </section>
+                    );
+                  })}
+            </>
           </div>
         ) : (
           missing

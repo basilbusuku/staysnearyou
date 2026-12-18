@@ -1,8 +1,8 @@
 -- Disposable database only. No messages are dispatched because the transaction rolls back.
 begin;
 insert into auth.users(id) values ('00000000-0000-4000-8000-000000000011'),('00000000-0000-4000-8000-000000000012');
-insert into public.listings(id,owner,name,host,phone,city,area,description,lat,lng,rate,photos,published) overriding system value
-values (-100,'00000000-0000-4000-8000-000000000011','Test suite','QA','254700000000','Nairobi','Test','Transaction only',-1.29,36.81,1000,array['test.jpg'],true);
+insert into public.listings(id,owner,name,host,phone,city,area,description,lat,lng,rate,photos,published,review) overriding system value
+values (-100,'00000000-0000-4000-8000-000000000011','Test suite','QA','254700000000','Nairobi','Test','Transaction only',-1.29,36.81,1000,array['test.jpg'],true,'approved');
 set local role authenticated;
 set local request.jwt.claim.sub='00000000-0000-4000-8000-000000000011';
 insert into public.host_whatsapp(phone) values('254700000000');

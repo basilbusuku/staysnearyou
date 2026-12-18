@@ -114,7 +114,6 @@ export default function Editor({
       photos,
       amenities,
       feed,
-      published,
     } = item;
     const { data, error } = await createClient()
       .from("listings")
@@ -138,7 +137,6 @@ export default function Editor({
         photos,
         amenities,
         feed,
-        published,
       })
       .eq("id", item.id)
       .select()
@@ -201,7 +199,13 @@ export default function Editor({
           return;
         }
       }
-      await persist({ ...l, published: true });
+      const row = l === saved.current ? l : await persist(l);
+      if (row.review !== "approved" && row.review !== "pending") {
+        const { error } = await createClient().rpc("submit_listing", {
+          property_id: row.id,
+        });
+        if (error) throw Error(error.message);
+      }
       close();
       return;
     }
@@ -275,7 +279,7 @@ export default function Editor({
   return (
     <div className="builder">
       <div className="line heading">
-        <h1>{l.published ? "Edit listing" : "New listing"}</h1>
+        <h1>{initial.name ? "Edit listing" : "New listing"}</h1>
         <button
           className="outline"
           disabled={busy}
@@ -284,6 +288,14 @@ export default function Editor({
           Save and exit
         </button>
       </div>
+      {l.review_note && (
+        <p className="reviewNote">Review feedback · {l.review_note}</p>
+      )}
+      {(l.published || l.review === "pending") && (
+        <p className="reviewNote">
+          Saving changes returns this stay to draft. Submit it again for review.
+        </p>
+      )}
       <div className="steps">
         {stages.map((name, i) => (
           <button
@@ -658,9 +670,9 @@ export default function Editor({
             {busy
               ? "Working…"
               : step === 6
-                ? l.published
+                ? l.published || l.review === "pending"
                   ? "Finish"
-                  : "Publish listing"
+                  : "Submit for review"
                 : "Continue"}
             {step === 6 && <Check />}
           </button>

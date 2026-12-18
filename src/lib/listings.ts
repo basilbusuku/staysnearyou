@@ -22,6 +22,8 @@ export type Listing = {
   amenities: string[];
   photos: string[];
   published: boolean;
+  review: "draft" | "pending" | "approved" | "rejected";
+  review_note: string;
   feed: string;
   synced_at: string | null;
   sync_error: string | null;
