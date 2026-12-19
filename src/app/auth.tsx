@@ -1,10 +1,23 @@
 "use client";
 
-import { useState, useEffect, type FormEvent } from "react";
+import { useState, useEffect, useId, type FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
-import { Eye, EyeOff, ArrowRight, MailCheck, LogOut } from "lucide-react";
+import {
+  Eye,
+  EyeOff,
+  ArrowRight,
+  MailCheck,
+  LogOut,
+  ShieldCheck,
+  CircleAlert,
+  LoaderCircle,
+} from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { checkNewPassword, minimumPasswordLength } from "@/lib/password";
+import {
+  checkNewPassword,
+  minimumPasswordLength,
+  passwordCheckIssue,
+} from "@/lib/password";
 
 export function useAccount() {
   const [user, set] = useState<User | null>();
@@ -33,6 +46,9 @@ export function AuthForm({
   const [visible, reveal] = useState(false);
   const [error, warn] = useState("");
   const [note, tell] = useState("");
+  const issue = passwordCheckIssue();
+  const passwordId = useId();
+  const creating = mode === "Create account" || mode === "New password";
   function switchTo(next: string) {
     set(next);
     warn("");
@@ -41,7 +57,8 @@ export function AuthForm({
   }
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (busy) return;
+    if (busy || (creating && issue)) return;
+    reveal(false);
     const values = new FormData(e.currentTarget);
     const email = String(values.get("email") ?? "").trim();
     const password = String(values.get("password") ?? "");
@@ -50,8 +67,7 @@ export function AuthForm({
     wait(true);
     warn("");
     try {
-      if (mode === "New password" || mode === "Create account")
-        await checkNewPassword(password);
+      if (creating) await checkNewPassword(password);
       if (mode === "New password") {
         const { error } = await auth.updateUser({ password });
         if (error) throw error;
@@ -104,7 +120,12 @@ export function AuthForm({
       </div>
     );
   return (
-    <form className="authForm" onSubmit={submit}>
+    <form
+      className="authForm"
+      onSubmit={submit}
+      onInput={() => warn("")}
+      aria-busy={busy}
+    >
       {staff && mode === "Sign in" ? (
         <h3>Admin sign in</h3>
       ) : ["Sign in", "Create account"].includes(mode) ? (
@@ -124,76 +145,100 @@ export function AuthForm({
       ) : (
         <h3>{mode}</h3>
       )}
-      {mode !== "New password" && (
-        <label>
-          Email
-          <input
-            autoComplete="email"
-            name="email"
-            type="email"
-            required
-            placeholder="you@example.com"
-          />
-        </label>
-      )}
-      {mode !== "Reset password" && (
-        <label>
-          Password
-          <span className="passwordBox">
-            <input
-              key={mode}
-              name="password"
-              type={visible ? "text" : "password"}
-              minLength={mode === "Sign in" ? 1 : minimumPasswordLength}
-              required
-              autoComplete={
-                mode === "Sign in" ? "current-password" : "new-password"
-              }
-              placeholder={
-                mode === "Sign in" ? "Enter password" : "At least 12 characters"
-              }
-            />
+      {creating && issue ? (
+        <div className="authHint" role="status">
+          <ShieldCheck size={20} />
+          <div>
+            <b>Secure connection required</b>
+            <p>{issue}</p>
+          </div>
+        </div>
+      ) : (
+        <>
+          {mode !== "New password" && (
+            <label>
+              Email
+              <input
+                autoComplete="email"
+                name="email"
+                type="email"
+                required
+                placeholder="you@example.com"
+              />
+            </label>
+          )}
+          {mode !== "Reset password" && (
+            <div>
+              <label htmlFor={passwordId}>Password</label>
+              <span className="passwordBox">
+                <input
+                  key={mode}
+                  id={passwordId}
+                  aria-describedby={creating ? passwordId + "-hint" : undefined}
+                  name="password"
+                  type={visible ? "text" : "password"}
+                  minLength={mode === "Sign in" ? 1 : minimumPasswordLength}
+                  required
+                  autoComplete={
+                    mode === "Sign in" ? "current-password" : "new-password"
+                  }
+                  placeholder={
+                    mode === "Sign in"
+                      ? "Enter password"
+                      : "At least 12 characters"
+                  }
+                />
+                <button
+                  type="button"
+                  onClick={() => reveal(!visible)}
+                  aria-label={visible ? "Hide password" : "Show password"}
+                >
+                  {visible ? <EyeOff /> : <Eye />}
+                </button>
+              </span>
+            </div>
+          )}
+          {mode === "Sign in" && (
             <button
               type="button"
-              onClick={() => reveal(!visible)}
-              aria-label={visible ? "Hide password" : "Show password"}
+              className="link"
+              onClick={() => switchTo("Reset password")}
             >
-              {visible ? <EyeOff /> : <Eye />}
+              Forgot password?
             </button>
-          </span>
-        </label>
-      )}
-      {mode === "Sign in" && (
-        <button
-          type="button"
-          className="link"
-          onClick={() => switchTo("Reset password")}
-        >
-          Forgot password?
-        </button>
-      )}
-      {(mode === "New password" || mode === "Create account") && (
-        <small>We check for breaches with Have I Been Pwned using only a short hash prefix.</small>
-      )}
-      {error && <p role="alert">{error}</p>}
-      <button type="submit" className="primary full" disabled={busy}>
-        {busy
-          ? "Please wait"
-          : mode === "Reset password"
-            ? "Send reset link"
-            : mode === "New password"
-              ? "Save password"
-              : mode}
-        <ArrowRight />
-      </button>
-      {mode === "Reset password" && (
-        <button
-          type="button"
-          className="outline full"
-          onClick={() => switchTo("Sign in")}
-        >
-          Back to sign in
-        </button>
+          )}
+          {creating && (
+            <small id={passwordId + "-hint"} className="authSafety">
+              <ShieldCheck size={17} /> Use 12 or more characters. We check for
+              leaked passwords.
+            </small>
+          )}
+          {error && (
+            <p role="alert">
+              <CircleAlert size={18} />
+              {error}
+            </p>
+          )}
+          <button type="submit" className="primary full" disabled={busy}>
+            {busy
+              ? "Please wait"
+              : mode === "Reset password"
+                ? "Send reset link"
+                : mode === "New password"
+                  ? "Save password"
+                  : mode}
+            {busy ? <LoaderCircle className="checking" /> : <ArrowRight />}
+          </button>
+          {mode === "Reset password" && (
+            <button
+              type="button"
+              className="outline full"
+              onClick={() => switchTo("Sign in")}
+            >
+              Back to sign in
+            </button>
+          )}
+        </>
       )}
     </form>
   );

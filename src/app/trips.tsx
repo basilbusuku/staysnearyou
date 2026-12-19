@@ -6,9 +6,12 @@ import {
   Users,
   ChevronRight,
   CalendarPlus,
+  ArrowRight,
+  Heart,
 } from "lucide-react";
 import { groupTrips, tripCalendar, tripLabel, type Trip } from "@/lib/trips";
-import { dateKey } from "@/lib/stays";
+import { dateKey, type Stay } from "@/lib/stays";
+import { Photo } from "./controls";
 import { nights } from "@/lib/discovery";
 import { createClient } from "@/lib/supabase/client";
 import { Art } from "./art";
@@ -74,7 +77,88 @@ const day = (s: string) =>
     year: "numeric",
     timeZone: "Africa/Nairobi",
   });
-export function Trips({ explore }: { explore: () => void }) {
+export function TripStart({ explore }: { explore: () => void }) {
+  return (
+    <section className="tripStart">
+      <div className="tripCopy">
+        <h2>Where to next?</h2>
+        <p>
+          Find a stay in Kenya. Your requests and confirmed trips will appear
+          here.
+        </p>
+        <div>
+          <button className="primary" onClick={explore}>
+            Explore stays <ArrowRight size={17} />
+          </button>
+          <a href="#saved">
+            <Heart size={17} /> Saved stays
+          </a>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function TripSummary({ trip, stay }: { trip: Trip; stay?: Stay }) {
+  const today = dateKey();
+  const length = nights([trip.arrival, trip.departure]);
+  const label = tripLabel(trip, today);
+  const status =
+    trip.status === "confirmed" && trip.departure >= today
+      ? "confirmed"
+      : label === "Pending"
+        ? "pending"
+        : "past";
+  return (
+    <div className="itinerary">
+      <div className="itineraryPhoto">
+        {stay ? (
+          <Photo id={stay.photo} alt={trip.name} />
+        ) : (
+          <Art type="trips" />
+        )}
+      </div>
+      <div className="itineraryBody">
+        <div className="line">
+          <small>
+            {trip.city} · {length} {length === 1 ? "night" : "nights"}
+          </small>
+          <strong data-status={status}>{label}</strong>
+        </div>
+        <h3>
+          {stay ? (
+            <a href={"#stay/" + trip.listing}>
+              {trip.name}
+              <ChevronRight size={18} />
+            </a>
+          ) : (
+            trip.name
+          )}
+        </h3>
+        <div className="row">
+          <span>
+            <CalendarDays size={16} />
+            {day(trip.arrival)} to {day(trip.departure)}
+          </span>
+          <span>
+            <Users size={16} />
+            {trip.guests} {trip.guests === 1 ? "guest" : "guests"}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function Trips({
+  explore,
+  catalog = [],
+  hasSamples = false,
+}: {
+  explore: () => void;
+  catalog?: Stay[];
+  hasSamples?: boolean;
+}) {
   const [rows, set] = useState<Trip[]>();
   const [failed, fail] = useState(false);
   const [key, retry] = useState(0);
@@ -124,16 +208,7 @@ export function Trips({ explore }: { explore: () => void }) {
       </div>
     );
   if (!rows) return <p role="status">Loading trips…</p>;
-  if (!rows.length)
-    return (
-      <div className="empty">
-        <Art type="trips" />
-        <h2>Where to next?</h2>
-        <button className="primary" onClick={explore}>
-          Explore stays
-        </button>
-      </div>
-    );
+  if (!rows.length) return hasSamples ? null : <TripStart explore={explore} />;
   const today = dateKey();
   return (
     <div className="tripList">
@@ -144,37 +219,12 @@ export function Trips({ explore }: { explore: () => void }) {
           </h2>
           {items.map((t) => {
             const active = t.status === "confirmed" && t.departure >= today;
-            const length = nights([t.arrival, t.departure]);
             return (
               <article key={t.id}>
-                <div className="line">
-                  <a href={"#stay/" + t.listing}>
-                    {t.name}
-                    <ChevronRight size={16} />
-                  </a>
-                  <strong
-                    data-status={
-                      active
-                        ? "confirmed"
-                        : t.status === "pending" && t.arrival >= today
-                          ? "pending"
-                          : "past"
-                    }
-                  >
-                    {tripLabel(t, today)}
-                  </strong>
-                </div>
-                <small>
-                  {t.city} · {length} {length === 1 ? "night" : "nights"}
-                </small>
-                <div className="row">
-                  <CalendarDays size={16} />
-                  {day(t.arrival)} to {day(t.departure)}
-                  <span>
-                    <Users size={16} /> {t.guests}{" "}
-                    {t.guests === 1 ? "guest" : "guests"}
-                  </span>
-                </div>
+                <TripSummary
+                  trip={t}
+                  stay={catalog.find((s) => s.id === t.listing)}
+                />
                 {active && t.pin && (
                   <ArrivalMap lat={t.pin[0]} lng={t.pin[1]} />
                 )}

@@ -1,0 +1,11 @@
+.env*
+.agents/
+.next/
+build/
+coverage/
+node_modules/
+/supabase/
+tests/
+*.md
+*.tsbuildinfo
+skills-lock.json

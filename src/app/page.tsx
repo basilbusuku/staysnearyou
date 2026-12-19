@@ -15,7 +15,7 @@ import { useRecent, useSaved } from "./use-discovery";
 import { useRouter } from "next/navigation";
 import Enquiry from "./enquiry";
 import { AuthForm, SignOut, useAccount } from "./auth";
-import { Trips } from "./trips";
+import { Trips, TripStart, TripSummary } from "./trips";
 import { WhatsApp } from "./whatsapp";
 import dynamic from "next/dynamic";
 import {
@@ -23,6 +23,10 @@ import {
   BadgeCheck,
   CircleHelp,
   CalendarCheck,
+  CalendarDays,
+  Users,
+  ArrowUpRight,
+  KeyRound,
   Copy,
   MessageCircle,
   Heart,
@@ -404,11 +408,18 @@ export default function Home() {
       <span>{guests === 1 ? "Add guests" : summary}</span>
     </button>
   );
+  const brand = (
+    <button className="brand" onClick={reset} aria-label="StaysNearYou home">
+      <span aria-hidden className="brandMark" />
+      <span>StaysNearYou</span>
+    </button>
+  );
   const categories = (
-    <nav>
+    <nav aria-label="Explore stays">
       {tabs.map((t, i) => (
         <button
           key={t}
+          aria-pressed={(view === "map" ? 2 : Number(long)) === i}
           className={(view === "map" ? 2 : Number(long)) === i ? "active" : ""}
           onClick={() => tab(i)}
         >
@@ -473,23 +484,9 @@ export default function Home() {
   }
   return (
     <>
-      <header className={small ? "small" : ""}>
+      <header className={small ? "small" : "landing"}>
         <div className="top wrap">
-          <button
-            className="brand"
-            onClick={reset}
-            aria-label="StaysNearYou home"
-          >
-            <svg width="38" height="40" viewBox="0 0 38 42" fill="none">
-              <path
-                d="M19 39C13 33 3 24 3 17a16 16 0 0 1 32 0c0 7-10 16-16 22Z"
-                stroke="currentColor"
-                strokeWidth="3.4"
-              />
-              <path d="m10 17 9-8 9 8v8h-7v-6h-4v6h-7Z" fill="currentColor" />
-            </svg>
-            staysnearyou
-          </button>
+          {brand}
           {small ? search : categories}
           <div className="row account">
             <button onClick={() => go("mylistings")}>List your stay</button>
@@ -513,38 +510,6 @@ export default function Home() {
             </button>
           </div>
         </div>
-        {!small && (
-          <div className="bar">
-            {[
-              ["Where", place || "Search destinations"],
-              ["When", iso(dates)],
-              ["Who", guests === 1 ? "Add guests" : summary],
-            ].map(([k, v]) => (
-              <button
-                key={k}
-                onClick={() =>
-                  open(
-                    k === "Where"
-                      ? "Find a stay"
-                      : k === "When"
-                        ? "Choose dates"
-                        : "Guests",
-                  )
-                }
-              >
-                <b>{k}</b>
-                <span>{v}</span>
-              </button>
-            ))}
-            <button
-              aria-label="Search"
-              className="searchBtn"
-              onClick={() => go("results")}
-            >
-              <Search size={19} />
-            </button>
-          </div>
-        )}
         <div className="mobile">
           {detail ? (
             <div className="line">
@@ -573,13 +538,23 @@ export default function Home() {
             </div>
           ) : (
             <>
-              {search}
-              {view === "home" && categories}
+              {view === "home" ? (
+                <>
+                  {compact ? search : brand}
+                  {categories}
+                </>
+              ) : (
+                search
+              )}
             </>
           )}
         </div>
       </header>
-      <main className={"wrap " + (detail ? "detail" : "")}>
+      <main
+        className={
+          "wrap " + (detail ? "detail" : view === "home" ? "landingMain" : "")
+        }
+      >
         {cloud.failure && (
           <div className="discoveryNote" role="alert">
             {cloud.failure}
@@ -590,7 +565,64 @@ export default function Home() {
         )}
         {view === "home" ? (
           <>
-            {" "}
+            <section className="coastHero">
+              <div className="coastCopy">
+                <span>STAYS ACROSS KENYA</span>
+                <h1>
+                  {long ? (
+                    <>
+                      Stay a little
+                      <br />
+                      <em>longer.</em>
+                    </>
+                  ) : (
+                    <>
+                      Find your place
+                      <br />
+                      in <em>Kenya.</em>
+                    </>
+                  )}
+                </h1>
+              </div>
+              <div className="bar">
+                {[
+                  ["Where", place || "Search destinations"],
+                  ["When", iso(dates)],
+                  ["Who", guests === 1 ? "Add guests" : summary],
+                ].map(([k, v]) => (
+                  <button
+                    key={k}
+                    onClick={() =>
+                      open(
+                        k === "Where"
+                          ? "Find a stay"
+                          : k === "When"
+                            ? "Choose dates"
+                            : "Guests",
+                      )
+                    }
+                  >
+                    {k === "Where" ? (
+                      <MapPin />
+                    ) : k === "When" ? (
+                      <CalendarDays />
+                    ) : (
+                      <Users />
+                    )}
+                    <b>{k}</b>
+                    <span>{v}</span>
+                  </button>
+                ))}
+                <button
+                  aria-label="Search"
+                  className="searchBtn"
+                  onClick={() => go("results")}
+                >
+                  <Search size={19} />
+                </button>
+              </div>
+              <div className="coastSearch">{search}</div>
+            </section>
             {offline && catalog.length > 0 && (
               <p role="alert">
                 Live stays are unavailable. Showing the last available
@@ -609,21 +641,29 @@ export default function Home() {
               <div className="empty" role="status">
                 Loading stays…
               </div>
+            ) : !all.length && !offline ? (
+              <section className="hostInvite">
+                <div className="hostKey">
+                  <KeyRound size={25} />
+                </div>
+                <div>
+                  <h2>Be the first to host</h2>
+                  <p>
+                    No {long ? "monthly" : "nightly"} stays listed yet. Share
+                    your place with guests across Kenya.
+                  </p>
+                </div>
+                <button className="primary" onClick={() => go("mylistings")}>
+                  List your stay <ArrowUpRight size={17} />
+                </button>
+              </section>
             ) : !all.length ? (
               <div className="empty" role="status">
                 <Art type="results" />
-                <h2>
-                  {offline ? "Couldn’t load stays" : "No stays listed yet"}
-                </h2>
-                {offline ? (
-                  <button className="primary" onClick={() => location.reload()}>
-                    Try again
-                  </button>
-                ) : (
-                  <button className="primary" onClick={() => go("mylistings")}>
-                    List your stay
-                  </button>
-                )}
+                <h2>Couldn’t load stays</h2>
+                <button className="primary" onClick={() => location.reload()}>
+                  Try again
+                </button>
               </div>
             ) : !destinations.length ? (
               <div className="empty">
@@ -982,17 +1022,19 @@ export default function Home() {
                   Loading stays…
                 </div>
               )
-            ) : view === "map" && matches.length ? (
+            ) : view === "map" ? (
               <div className="split">
                 <Locator
                   key={mapVersion}
                   bounds={area}
-                  searchArea={setArea}
+                  searchArea={matches.length ? setArea : undefined}
                   items={matches}
                   long={long}
                   nights={duration}
                 />
-                {results.length ? (
+                {!matches.length ? (
+                  missing
+                ) : results.length ? (
                   cardList
                 ) : (
                   <div className="empty">
@@ -1016,7 +1058,7 @@ export default function Home() {
             Opening Console…
           </div>
         ) : ["trips", "preview"].includes(view) ? (
-          <div className="workspace">
+          <div className="workspace tripWorkspace">
             <div className="line heading">
               <h1>{heading}</h1>
               {view === "trips" ? (
@@ -1029,7 +1071,12 @@ export default function Home() {
               )}
             </div>
             {view === "trips" && user && (
-              <Trips key={user.id} explore={reset} />
+              <Trips
+                key={user.id}
+                explore={reset}
+                catalog={catalog}
+                hasSamples={!!inbox.length}
+              />
             )}
             {view === "trips" && user === null && (
               <button className="tripSign" onClick={() => open("My account")}>
@@ -1045,28 +1092,44 @@ export default function Home() {
               </button>
             )}
             {view === "trips" && inbox.length > 0 && (
-              <h3>Sample trips on this device</h3>
+              <h2>Sample trips on this device</h2>
             )}
             <>
               {notice && <p role="status">{notice}</p>}
-              {!inbox.length
-                ? view === "trips" && user
-                  ? null
-                  : missing
-                : inbox.map((t) => {
-                    const s = samples[t.id],
-                      pin = landmark[Math.floor(t.id / 8)];
-                    return (
-                      <section className="entry" key={t.index}>
-                        <div className="line">
-                          <a className="link" href={"#stay/" + t.id}>
-                            {s.name}
-                          </a>
-                          {t.status}
-                        </div>
-                        <p>
-                          {iso(t.dates)} · {count(t.guests, "guest")}
-                        </p>
+              {!inbox.length ? (
+                view === "trips" ? (
+                  user === null ? (
+                    <TripStart explore={reset} />
+                  ) : null
+                ) : (
+                  missing
+                )
+              ) : (
+                inbox.map((t) => {
+                  const s = samples[t.id],
+                    pin = landmark[Math.floor(t.id / 8)];
+                  return (
+                    <section className="tripList" key={t.index}>
+                      <article className="sampleTrip">
+                        <TripSummary
+                          stay={s}
+                          trip={{
+                            id: String(t.index),
+                            listing: t.id,
+                            city: s.city,
+                            name: s.name,
+                            arrival: t.dates[0],
+                            departure: t.dates[1],
+                            guests: t.guests,
+                            status:
+                              t.status === "Pending"
+                                ? "pending"
+                                : t.status === "Confirmed"
+                                  ? "confirmed"
+                                  : "declined",
+                            pin: null,
+                          }}
+                        />
                         {view === "preview" ? (
                           <div className="row">
                             <button
@@ -1110,10 +1173,23 @@ export default function Home() {
                             </button>
                           )
                         )}
-                      </section>
-                    );
-                  })}
+                      </article>
+                    </section>
+                  );
+                })
+              )}
             </>
+            {view === "trips" &&
+              (ordered(saved).length > 0 || viewed.length > 0) && (
+                <Rail
+                  title={
+                    ordered(saved).length ? "Saved stays" : "Recently viewed"
+                  }
+                  items={ordered(saved).length ? ordered(saved) : viewed}
+                  open={ordered(saved).length ? () => go("saved") : undefined}
+                  {...actions}
+                />
+              )}
           </div>
         ) : (
           missing
@@ -1212,8 +1288,7 @@ export default function Home() {
           {modal === "My account" && !user && (
             <>
               <div className="welcome">
-                <Art type="trips" />
-                <p>Sign in to save trips and get directions.</p>
+                <p>Save stays and manage trips across devices.</p>
               </div>
               <AuthForm done={() => show("")} />
               <button className="hostLink" onClick={() => go("mylistings")}>
@@ -1263,7 +1338,8 @@ export default function Home() {
               value={filters}
               items={stays}
               base={eligible.filter(
-                (s) => matchesPlace(s, place) && (!area || inArea(s.position, area)),
+                (s) =>
+                  matchesPlace(s, place) && (!area || inArea(s.position, area)),
               )}
               long={long}
               apply={(next) => {

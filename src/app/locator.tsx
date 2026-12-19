@@ -37,6 +37,7 @@ function Locator({ items, long, nights = 0, pin, searchArea, bounds }: Props) {
         ],
         { maxZoom: 19 },
       );
+    else if (!points.length) map.setView([0.1, 37.9], 5);
     else
       map.fitBounds(L.latLngBounds(points), {
         maxZoom: pin ? 17 : 13,
