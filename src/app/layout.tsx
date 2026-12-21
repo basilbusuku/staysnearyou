@@ -6,7 +6,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "StaysNearYou",
-  description: "Discover places to stay near you.",
+  description: "Explore short and monthly stays across Kenya. Search by neighbourhood, compare prices in KSh and enquire directly with hosts.",
   appleWebApp: { capable: true, title: "StaysNearYou" },
 };
 

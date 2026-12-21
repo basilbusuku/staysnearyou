@@ -1,6 +1,7 @@
 "use client";
-import { useState, useEffect, useSyncExternalStore, useRef } from "react";
+import { useCallback, useState, useEffect, useSyncExternalStore, useRef } from "react";
 import { FilterForm, Toolbar } from "./filters";
+import { DestinationGuides, DestinationInfo, GuideSuggestions } from "./destinations";
 import {
   defaults,
   refine,
@@ -168,8 +169,14 @@ export default function Home() {
   const destinations = demo ? cities : [...new Set(stays.map((s) => s.city))];
   const [place, where] = useState("");
   const [area, setArea] = useState<Bounds>();
+  const [guideArea, setGuideArea] = useState("");
+  const searchArea = useCallback((bounds: Bounds) => {
+    setGuideArea("");
+    setArea(bounds);
+  }, []);
   const [mapVersion, resetMap] = useState(0);
   function clearArea() {
+    setGuideArea("");
     setArea(undefined);
     resetMap((n) => n + 1);
   }
@@ -319,7 +326,7 @@ export default function Home() {
         ? "Preview requests"
         : view === "trips"
           ? "My trips"
-          : (long ? "Long stays" : "Stays") + " in " + (place || "Kenya");
+          : (long ? "Long stays" : "Stays") + " in " + (place || guideArea || "Kenya");
   const browse = (city: string) => {
     clearArea();
     setFilters(defaults);
@@ -333,21 +340,28 @@ export default function Home() {
     tell("");
     show(key);
   };
+  const isSearch = view === "results" || view === "map";
+  const filtered = isSearch && filterCount(filters) > 0;
   const missing = (
     <div className="empty">
       <Art type={view} />
-      <h2>{empty[view] ?? "Page not found"}</h2>
+      <h2>{offline && isSearch ? "Couldn’t load stays" : empty[view] ?? "Page not found"}</h2>
       <button
         className="primary"
         onClick={() => {
-          if ((view === "results" || view === "map") && filterCount(filters))
-            setFilters(defaults);
+          if (offline && isSearch) location.reload();
+          else if (filtered) setFilters(defaults);
+          else if (isSearch && stays.length) {
+            clearArea();
+            where("");
+            when(["", ""]);
+            who(1);
+          }
           else reset();
         }}
       >
-        {view === "results" || view === "map"
-          ? "Clear filters"
-          : "Explore stays"}
+        {offline && isSearch ? "Try again" : filtered ? "Clear filters" :
+          isSearch && stays.length ? "Show all stays" : isSearch ? "Explore Kenya" : "Explore stays"}
       </button>
     </div>
   );
@@ -403,7 +417,7 @@ export default function Home() {
   const search = (
     <button className="miniSearch" onClick={() => open("Find a stay")}>
       <Search size={19} />
-      <span>{place || "Anywhere in Kenya"}</span>
+      <span>{place || guideArea || "Anywhere in Kenya"}</span>
       <span>{dates[1] ? iso(dates) : "Anytime"}</span>
       <span>{guests === 1 ? "Add guests" : summary}</span>
     </button>
@@ -565,9 +579,9 @@ export default function Home() {
         )}
         {view === "home" ? (
           <>
-            <section className="coastHero">
+            <section className={long ? "coastHero monthlyHero" : "coastHero"}>
               <div className="coastCopy">
-                <span>STAYS ACROSS KENYA</span>
+                <span>{long ? "Monthly stays" : "Short stays"} across Kenya</span>
                 <h1>
                   {long ? (
                     <>
@@ -616,13 +630,20 @@ export default function Home() {
                 <button
                   aria-label="Search"
                   className="searchBtn"
-                  onClick={() => go("results")}
+                  onClick={() => dates[0] && !dates[1] ? open("Choose dates") : go("results")}
                 >
                   <Search size={19} />
                 </button>
               </div>
-              <div className="coastSearch">{search}</div>
+              <button className="coastSearch" onClick={() => open("Find a stay")}>
+                <Search size={20} />
+                <span><b>{place || "Where to?"}</b>
+                  <small>{dates[1] ? iso(dates) : "Any dates"} · {guests === 1 ? "Add guests" : summary}</small>
+                </span>
+                <ChevronRight size={18} />
+              </button>
             </section>
+            <DestinationGuides open={open} />
             {offline && catalog.length > 0 && (
               <p role="alert">
                 Live stays are unavailable. Showing the last available
@@ -1027,7 +1048,7 @@ export default function Home() {
                 <Locator
                   key={mapVersion}
                   bounds={area}
-                  searchArea={matches.length ? setArea : undefined}
+                  searchArea={matches.length ? searchArea : undefined}
                   items={matches}
                   long={long}
                   nights={duration}
@@ -1236,6 +1257,21 @@ export default function Home() {
       )}
       {modal && (
         <Sheet close={() => show("")} title={modal}>
+          <DestinationInfo
+            title={modal}
+            available={stays.some(s => matchesPlace(s, modal))}
+            explore={(city, bounds) => {
+              clearArea();
+              setFilters(defaults);
+              order("");
+              where(bounds ? "" : city);
+              if (bounds) {
+                setGuideArea(city);
+                setArea(bounds);
+              }
+              go(bounds ? "map" : "results");
+            }}
+          />
           {modal === "How booking works" && (
             <div className="bookingGuide">
               <div>
@@ -1368,6 +1404,9 @@ export default function Home() {
                 }}
               />
               <div className="choices">
+                {loaded && !offline && !stays.length && (
+                  <GuideSuggestions query={place} open={open} />
+                )}
                 {suggestions(refine(eligible, long, filters), place).map(
                   ({ label, city, count: total }) => (
                     <button

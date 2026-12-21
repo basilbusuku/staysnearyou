@@ -1761,3 +1761,88 @@ main.wrap.landingMain { padding-top: 0; }
   .hostInvite h2 {font-size:23px;}
   .hostInvite button {grid-column:2;margin:0;justify-self:start;}
 }
+
+/* Shared editorial palette and typography */
+:root { --ink:#123e35; --accent:#105949; --line:#e5e8e3; --muted:#586660; --display:Georgia,"Times New Roman",serif; }
+body {color:#182e28;}
+button:focus-visible,a:focus-visible {outline-offset:3px;outline-color:#ac7c39;}
+.sheet h2,.intro h1,.heading h1,.empty h2,.rail h2,.destGuide h2,.owners .ownerHero h1,.cBoard h1 {
+  font-family:var(--display); font-weight:400; color:var(--ink); letter-spacing:-.036em;
+}
+.intro h1,.heading h1,.cBoard h1 {font-size:clamp(28px,3vw,42px);}
+.sheet h2,.empty h2,.rail h2,.destGuide h2 {font-size:clamp(24px,2.2vw,34px);}
+.sheet input,.sheet select,.login input {border-color:#c5cfc9;}
+.sheet input:focus,.login input:focus {outline:2px solid var(--accent);outline-offset:1px;}
+.sheet > .line:first-child .round {flex-shrink:0;}
+.primary,.outline,.round {transition:background-color .18s,box-shadow .18s;}
+.primary:hover {background:#093d34;}
+.coastCopy > span,.destGuide .line > span,.guideGrid span {
+  text-transform:uppercase;letter-spacing:.16em;font-size:11px;font-weight:650;
+}
+.coastHero.monthlyHero {
+  background-image:linear-gradient(90deg,#051f1bd9,#051f1b50 65%,#051f1b24),url(/stays/4.jpg);
+}
+.coastHero .bar > button > span {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.destGuide {margin:0 0 clamp(28px,3vw,52px);}
+.destGuide .line {margin-bottom:16px;align-items:baseline;}
+.destGuide .line > span {color:#796039;}
+.guideGrid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(12px,1.35vw,24px);}
+.guideGrid button {
+  display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;
+  position:relative;isolation:isolate;overflow:hidden;border-radius:20px;
+  aspect-ratio:1.36;background:#143b34;color:white;padding:clamp(14px,1.65vw,32px);
+}
+.guideGrid img {z-index:-2;transition:transform .55s ease;}
+.guideGrid button::before {
+  content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,#06221b14 18%,#041c1761 55%,#031d19e8);
+}
+.guideGrid strong {font:400 clamp(23px,2.25vw,42px)/1.16 var(--display);letter-spacing:-.035em;}
+.guideGrid span {color:#ffedcd;margin-bottom:6px;font-size:10px;}
+.guideGrid svg {position:absolute;top:14px;right:14px;border-radius:50%;background:#fffffff0;color:var(--ink);width:32px;height:32px;padding:7px;}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+  .guideGrid button:hover img,.guideGrid button:focus-visible img {transform:scale(1.055);}
+}
+.guideInfo img {width:100%;aspect-ratio:2;height:auto;border-radius:16px;margin-bottom:20px;}
+.guideInfo h3 {font-size:16px;letter-spacing:-.015em;}
+.guideInfo p {color:var(--muted);line-height:1.65;}
+.guideInfo button {margin-top:12px;}
+aside,.owners .login {box-shadow:0 12px 36px #0f392e10;border-color:var(--line);}
+.card strong {font-size:15px;font-weight:650;}
+.pic {border-radius:17px;}
+footer {background:#f7f6f1;}
+@media(min-width:761px) {
+  .owners .ownerHero {padding:36px;border-radius:24px;background:linear-gradient(0deg,#06271ff5,#06271f16 90%),url(/stays/5.jpg) center/cover;min-height:415px;display:flex;flex-direction:column;justify-content:end;}
+  .owners .ownerHero svg {display:none;}
+  .owners .ownerHero h1,.owners .ownerHero p {color:white;}
+  .owners .ownerHero p {font-size:15px;}
+}
+@media(max-width:980px) {
+  .guideGrid button {aspect-ratio:.96;}
+}
+@media(max-width:760px) {
+  .coastSearch {
+    display:flex;align-items:center;text-align:left;gap:12px;background:white;border-radius:32px;
+    width:100%;padding:11px 16px;color:var(--ink);box-shadow:0 5px 18px #031c1826;
+  }
+  .coastSearch span {flex:1;min-width:0;padding:0;}
+  .coastSearch b,.coastSearch small {display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
+  .coastSearch small {font-size:12px;color:var(--muted);}
+  .coastHero {padding:32px 16px 16px;}
+  .coastCopy > span {font-size:9px;}
+  .coastCopy h1 {font-size:clamp(34px,10.4vw,54px);margin-bottom:96px;}
+  .destGuide .line {margin-bottom:12px;}
+  .destGuide .line > span {font-size:9px;letter-spacing:.1em;}
+  .guideGrid {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+  .guideGrid button {border-radius:16px;aspect-ratio:1.08;padding:13px;}
+  .guideGrid span {font-size:8px;letter-spacing:.12em;margin-bottom:4px;}
+  .guideGrid strong {font-size:clamp(19px,5.6vw,28px);}
+  .guideGrid svg {top:10px;right:10px;width:26px;height:26px;padding:5px;}
+  .owners .login {box-shadow:none;}
+  .sheet input,.sheet select,.login input {font-size:16px;}
+  .bottom,.mobileBook {box-shadow:0 -5px 22px #123e3508;}
+}
+@media(max-width:360px) {
+  .destGuide .line > span {display:none;}
+  .guideGrid button {padding:10px;aspect-ratio:.92;}
+}
+.choices button img {width:44px;height:44px;border-radius:12px;}
