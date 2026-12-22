@@ -1699,13 +1699,21 @@ nav button { gap: 9px; height: 82%; color: #596761; }
 nav button.active, nav button:hover { color: #104e42; }
 nav button.active:after { background:#a67e45; height:2px; bottom:3px; }
 .account .round { background:#f4f5f1; color:#14463e; }
-main.wrap.landingMain { padding-top: 0; }
+main.wrap.landingMain {
+  width:100%;
+  padding:0 var(--pad);
+}
+.landingMain > :not(.coastHero) {max-width:calc(1900px - 2 * var(--pad));margin-inline:auto;}
 .coastHero {
   isolation:isolate;
   position:relative;
-  border-radius:26px;
-  padding: clamp(42px,5vw,82px) 6% clamp(30px,3vw,56px);
-  margin-bottom: 36px;
+  margin-inline: calc(-1 * var(--pad));
+  padding:clamp(54px,8vh,116px) max(6%,50% - 810px) clamp(38px,5vh,74px);
+  min-height:clamp(460px,65svh,810px);
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between;
+  margin-bottom:clamp(32px,4vw,68px);
   background: linear-gradient(90deg,rgba(3,23,19,.62),rgba(3,23,19,.15) 47%,transparent 75%),url(/kenya-coast.webp) center 54%/cover;
 }
 .coastCopy { color:#fff; }
@@ -1747,7 +1755,7 @@ main.wrap.landingMain { padding-top: 0; }
   .mobile nav { margin:4px 0 -5px; }
   .mobile nav button { gap:4px;padding-block:6px 12px; }
   .mobile nav svg {height:26px;}
-  .coastHero { padding:34px 20px 20px; border-radius:21px; margin-bottom:22px; background-position:63% center;
+  .coastHero { padding:34px 20px 20px; min-height:clamp(350px,54svh,560px); margin-bottom:28px; background-position:63% center;
     background-image:linear-gradient(155deg,#051f1bd6,#051f1b54 48%,transparent 76%),url(/kenya-coast.webp); }
   .coastCopy h1 {font-size:clamp(36px,10.7vw,62px);margin:15px 0 116px;}
   .coastCopy > span {font-size:10px;gap:9px;letter-spacing:.16em;}
@@ -1827,7 +1835,7 @@ footer {background:#f7f6f1;}
   .coastSearch span {flex:1;min-width:0;padding:0;}
   .coastSearch b,.coastSearch small {display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
   .coastSearch small {font-size:12px;color:var(--muted);}
-  .coastHero {padding:32px 16px 16px;}
+  .coastHero {padding:42px max(18px,var(--pad)) 24px;}
   .coastCopy > span {font-size:9px;}
   .coastCopy h1 {font-size:clamp(34px,10.4vw,54px);margin-bottom:96px;}
   .destGuide .line {margin-bottom:12px;}
@@ -1887,4 +1895,18 @@ dialog { overscroll-behavior: contain; }
 }
 @media(prefers-reduced-motion:reduce) {
   .pic img,.gallery img,.guideGrid img,.viewer img {transition:none}
+}
+.coastHero::after {
+  content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
+  background:linear-gradient(0deg,#03231f70,transparent 40%),linear-gradient(90deg,#011f1a36,transparent 76%);
+}
+.coastCopy h1 {text-shadow:0 3px 28px #00221c3d}
+.coastSearch {box-shadow:0 12px 35px #001c1940}
+@keyframes coastRise {from {opacity:0;transform:translateY(14px)}}
+@media(prefers-reduced-motion:no-preference) {
+  .coastCopy,.coastSearch,.coastHero .bar {animation:coastRise .55s cubic-bezier(.2,.75,.2,1) backwards}
+  .coastSearch,.coastHero .bar {animation-delay:.12s}
+  .guideGrid svg,.hostInvite button,.rail .round {transition:transform .25s ease,background .25s ease}
+  .guideGrid button:is(:hover,:focus-visible) svg {transform:translate(2px,-2px);background:#ffe0ab}
+  .hostInvite button:hover,.rail .round:hover {transform:translateY(-2px)}
 }

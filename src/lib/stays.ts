@@ -142,6 +142,7 @@ export type Stay = {
   blocks?: Range[];
   stale?: boolean;
   verified?: boolean;
+  featuredUntil?: string | null;
 };
 export type Range = [string, string];
 export const money = (value: number) => "KSh " + value.toLocaleString("en-KE");

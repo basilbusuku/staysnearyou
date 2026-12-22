@@ -195,6 +195,7 @@ export default function Home() {
     ? !stay.rate || (!!stay.monthly && monthlyMode)
     : monthlyMode;
   const stays = all.filter((s) => (long ? s.monthly : s.rate));
+  const featured = stays.filter(s => s.live && s.verified && s.featuredUntil);
   const destinations = demo ? cities : [...new Set(stays.map((s) => s.city))];
   const [place, where] = useState("");
   const [area, setArea] = useState<Bounds>();
@@ -687,6 +688,9 @@ export default function Home() {
               </button>
             </section>
             <DestinationGuides open={open} />
+            {!offline && featured.length > 0 && (
+              <Rail title="Featured stays · Sponsored" items={featured} {...actions} />
+            )}
             {viewed.length > 0 && (
               <Rail
                 title="Recently viewed"

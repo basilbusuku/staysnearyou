@@ -1,3 +1,14 @@
+.featurePlan {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));
+  gap:24px;align-items:center;border-radius:22px;margin:28px 0;
+  background:linear-gradient(115deg,#093930,#145548);color:white;padding:clamp(20px,3vw,40px);
+}
+.featurePlan > div {min-width:0;display:grid;gap:12px}
+.featurePlan span {display:flex;gap:8px;align-items:center;text-transform:uppercase;letter-spacing:.16em;font-size:11px;color:#ffdfa8}
+.featurePlan h2 {font:400 34px/1.1 Georgia,serif;letter-spacing:-.035em}
+.featurePlan p,.featurePlan label {font-size:14px;color:#e2eee7;line-height:1.55}
+.featurePlan select {display:block;margin-top:6px;max-width:100%;width:100%;padding:10px;background:white;color:#153d35;border-radius:10px}
+.featurePlan button.primary {background:#ffe0ab;color:#153d35}
 .ownerCheck {
   display: grid;
   grid-template-columns: auto 1fr auto;

@@ -27,6 +27,7 @@ import "./owner.css";
 
 import { AuthForm } from "../auth";
 import { Connections } from "./connection";
+import { Membership } from "./membership";
 
 function Dashboard({ user }: { user: User }) {
   const [items, set] = useState<Listing[] | null>(null);
@@ -222,6 +223,8 @@ function Dashboard({ user }: { user: User }) {
           )}
           <Connections items={items} />
           <Inbox items={items} />
+          {access?.active && access.verified && items.some(item=>item.published) &&
+            <Membership key={user.id} items={items} />}
         </>
       )}
       {error && (
