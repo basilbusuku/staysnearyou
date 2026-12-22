@@ -13,6 +13,7 @@ import {
   LoaderCircle,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { forgetOffline } from "@/lib/offline";
 import {
   checkNewPassword,
   minimumPasswordLength,
@@ -22,9 +23,10 @@ import {
 export function useAccount() {
   const [user, set] = useState<User | null>();
   useEffect(() => {
-    const { data } = createClient().auth.onAuthStateChange((_event, session) =>
-      set(session?.user ?? null),
-    );
+    const { data } = createClient().auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_OUT") forgetOffline();
+      set(session?.user ?? null);
+    });
     return () => data.subscription.unsubscribe();
   }, []);
   return user;

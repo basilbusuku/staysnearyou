@@ -2,6 +2,7 @@ import { memo, useEffect, useRef, useState } from "react";
 import { Search } from "lucide-react";
 import type { Bounds } from "@/lib/discovery";
 import L from "leaflet";
+import { groupPins } from "@/lib/map-groups";
 import { Stay, money } from "@/lib/stays";
 
 type Props = {
@@ -18,15 +19,23 @@ function Locator({ items, long, nights = 0, pin, searchArea, bounds }: Props) {
   const [pending, setPending] = useState<Bounds>();
   const initial = useRef(bounds);
   useEffect(() => {
-    const map = L.map(ref.current!, { scrollWheelZoom: false });
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const map = L.map(ref.current!, {
+      scrollWheelZoom: false, preferCanvas: true,
+      fadeAnimation: !reduced, zoomAnimation: !reduced, markerZoomAnimation: !reduced,
+    });
     const tile = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       attribution:
         '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
       maxZoom: 19,
+      updateWhenIdle: true,
+      updateWhenZooming: false,
+      keepBuffer: 1,
     }).addTo(map);
     tile.on("tileerror", () => {
       ref.current?.setAttribute("data-error", "Map tiles unavailable");
     });
+    tile.on("tileload", () => ref.current?.removeAttribute("data-error"));
     const points = pin ? [pin] : items.map((s) => s.position);
     const area = initial.current;
     if (area)
@@ -51,16 +60,7 @@ function Locator({ items, long, nights = 0, pin, searchArea, bounds }: Props) {
     const pins = L.layerGroup().addTo(map);
     function renderPins() {
       pins.clearLayers();
-      const groups: number[][] = [];
-      points.forEach((point, index) => {
-        const p = map.project(point);
-        const group = groups.find(([first]) => {
-          const delta = p.subtract(map.project(points[first]));
-          return Math.abs(delta.x) < 106 && Math.abs(delta.y) < 42;
-        });
-        if (group) group.push(index);
-        else groups.push([index]);
-      });
+      const groups = groupPins(points.map(point => map.project(point)));
       groups.forEach((group) => {
         const i = group[0];
         const s = items[i];

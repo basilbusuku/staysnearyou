@@ -51,7 +51,8 @@ import {
 } from "lucide-react";
 import { fetchCatalog } from "@/lib/listings";
 import { Art, Mini } from "./art";
-import { Card, Dates, Guests, Sheet, Rail, Photo } from "./controls";
+import { Card, Dates, Guests, Sheet, Rail, Photo, LoadingStays } from "./controls";
+import { forgetOffline, offlineKey, snapshot } from "@/lib/offline";
 import {
   stays as samples,
   type Stay,
@@ -67,6 +68,22 @@ const Locator = dynamic(() => import("./locator"), {
   ssr: false,
   loading: () => <div className="locator" />,
 });
+function PropertyMap({ stay, long }: { stay: Stay; long: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [visible, show] = useState(false);
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        show(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: "360px" });
+    observer.observe(ref.current!);
+    return () => observer.disconnect();
+  }, []);
+  return <div ref={ref}>{visible ? <Locator items={[stay]} long={long} /> :
+    <div className="locator" aria-label="Loading area map" />}</div>;
+}
 const subscribe = (fn: () => void) => {
   window.addEventListener("hashchange", fn);
   return () => window.removeEventListener("hashchange", fn);
@@ -129,27 +146,39 @@ export default function Home() {
   const [offline, fail] = useState(false);
   useEffect(() => {
     let active = true;
+    let version = 0;
+    function disconnect() {
+      version++;
+      fail(true);
+      ready(true);
+    }
     async function refresh() {
+      if (!navigator.onLine) return disconnect();
+      const request = ++version;
       try {
         const data = await fetchCatalog();
-        if (active) {
+        if (active && version === request) {
           setCatalog(data);
           fail(false);
         }
       } catch {
-        if (active) fail(true);
+        if (active && version === request) fail(true);
       } finally {
-        if (active) ready(true);
+        if (active && version === request) ready(true);
       }
     }
     void refresh();
     const timer = setInterval(refresh, 5 * 60 * 1000);
     window.addEventListener("focus", refresh);
+    window.addEventListener("online", refresh);
+    window.addEventListener("offline", disconnect);
     if (location.hash === "#mylistings") router.replace("/mylistings");
     return () => {
       active = false;
       clearInterval(timer);
       window.removeEventListener("focus", refresh);
+      window.removeEventListener("online", refresh);
+      window.removeEventListener("offline", disconnect);
     };
   }, [router]);
   const demo =
@@ -182,7 +211,7 @@ export default function Home() {
   }
   const [filters, setFilters] = useState(defaults);
   const [sort, order] = useState("");
-  const touch = useRef<number | null>(null);
+  const touch = useRef<{ x: number; y: number } | null>(null);
   const [dates, when] = useState<Range>(["", ""]);
   const [guests, who] = useState(1);
   const [modal, show] = useState("");
@@ -277,11 +306,19 @@ export default function Home() {
   const byId = new Map(all.map((s) => [s.id, s]));
   const ordered = (ids: number[]) => ids.flatMap((id) => byId.get(id) ?? []);
   const viewed = ordered(recent.ids);
+  useEffect(() => {
+    if (!loaded || offline || demo || user === undefined) return;
+    const places = recent.ids.flatMap(id => catalog.filter(s => s.id === id));
+    if (!places.length) return forgetOffline();
+    try {
+      sessionStorage.setItem(offlineKey, JSON.stringify(snapshot(places, Date.now())));
+    } catch { forgetOffline(); }
+  }, [catalog, recent.ids, user, loaded, offline, demo]);
   const { trips, calendar } = demo ? data : initial;
   const actions = {
     long,
     saved,
-    savingDisabled: user === undefined || (syncing && !cloud.ready),
+    savingDisabled: user === undefined || (syncing && (!cloud.ready || offline)),
     toggle: (id: number) => {
       if (user === undefined) return;
       if (syncing) {
@@ -474,7 +511,7 @@ export default function Home() {
       <Guests value={guests} set={who} max={stay.guests} />
       {quote}
       {clash && <p role="alert">These nights are taken</p>}
-      <button className="primary full" onClick={contact}>
+      <button className="primary full" disabled={offline} onClick={contact}>
         <WhatsApp />
         Enquire with host
       </button>
@@ -565,10 +602,16 @@ export default function Home() {
         </div>
       </header>
       <main
+        key={route}
         className={
           "wrap " + (detail ? "detail" : view === "home" ? "landingMain" : "")
         }
       >
+        {offline && (
+          <div className="discoveryNote" role="status">
+            Live updates unavailable. Check rates and dates when connected.
+          </div>
+        )}
         {cloud.failure && (
           <div className="discoveryNote" role="alert">
             {cloud.failure}
@@ -644,24 +687,16 @@ export default function Home() {
               </button>
             </section>
             <DestinationGuides open={open} />
-            {offline && catalog.length > 0 && (
-              <p role="alert">
-                Live stays are unavailable. Showing the last available
-                collection.
-              </p>
-            )}{" "}
             {viewed.length > 0 && (
               <Rail
                 title="Recently viewed"
                 items={viewed}
-                clear={recent.clear}
+                clear={() => { forgetOffline(); recent.clear(); }}
                 {...actions}
               />
             )}
             {!loaded ? (
-              <div className="empty" role="status">
-                Loading stays…
-              </div>
+              <LoadingStays />
             ) : !all.length && !offline ? (
               <section className="hostInvite">
                 <div className="hostKey">
@@ -718,10 +753,7 @@ export default function Home() {
             )}
           </>
         ) : view === "stay" && !loaded && !stay ? (
-          <div className="empty">
-            <Art type="mylistings" />
-            Loading stay…
-          </div>
+          <LoadingStays />
         ) : stay ? (
           <>
             <div className="crumb">
@@ -925,7 +957,7 @@ export default function Home() {
                     {stay.area}, {stay.city}. Exact directions after
                     confirmation.
                   </p>
-                  <Locator items={[stay]} long={long} />
+                  <PropertyMap stay={stay} long={long} />
                 </section>
               </div>
               <aside id="booking">
@@ -961,7 +993,7 @@ export default function Home() {
                   {dates[1] ? iso(dates) : "Add dates"}
                 </span>
               </button>
-              <button className="primary" onClick={contact}>
+              <button className="primary" disabled={offline} onClick={contact}>
                 {valid ? (
                   <>
                     <WhatsApp />
@@ -1039,9 +1071,7 @@ export default function Home() {
             (view === "saved" &&
               (user === undefined || (syncing && !cloud.ready))) ? (
               !cloud.failure && (
-                <div className="empty" role="status">
-                  Loading stays…
-                </div>
+                <LoadingStays />
               )
             ) : view === "map" ? (
               <div className="split">
@@ -1462,7 +1492,7 @@ export default function Home() {
               )}
               <button
                 className="primary full"
-                disabled={booking ? !valid : !!dates[0] && !dates[1]}
+                disabled={booking ? !valid || offline : !!dates[0] && !dates[1]}
                 onClick={() => (booking ? open("Your details") : go("results"))}
               >
                 {booking ? "Continue" : "Search stays"}
@@ -1473,13 +1503,15 @@ export default function Home() {
             <div
               className="viewer"
               onTouchStart={(e) => {
-                touch.current = e.touches[0].clientX;
+                const first = e.touches[0];
+                touch.current = e.touches.length === 1 ? { x: first.clientX, y: first.clientY } : null;
               }}
+              onTouchCancel={() => { touch.current = null; }}
               onTouchEnd={(e) => {
-                const delta =
-                  (touch.current ?? e.changedTouches[0].clientX) -
-                  e.changedTouches[0].clientX;
-                if (Math.abs(delta) > 48)
+                if (!touch.current) return;
+                const end = e.changedTouches[0];
+                const delta = touch.current.x - end.clientX;
+                if (Math.abs(delta) > Math.max(48, Math.abs(touch.current.y - end.clientY) * 1.4))
                   see(
                     (photo + Math.sign(delta) + photos.length) % photos.length,
                   );

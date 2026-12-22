@@ -58,7 +58,14 @@ Reviewed the public [Airbnb homepage](https://www.airbnb.com/), [KasaStay city s
 ### Service boundaries
 
 - Supabase Auth handles sign-up and session recovery. The deployment origin must be permitted for guest and My Listings callbacks. Supabase Storage signs listing photos.
-- The catalog RPC returned zero published stays. Signed-in favourites use saved_stays on focus, visibility changes and a 30-second refresh. Device-local sample saves cannot demonstrate cloud sync.
+- Signed-in favourites subscribe to a private Supabase Broadcast topic per user. A change signals a fresh read of saved_stays under row security. Reconnect, tab focus, tab visibility and a 30-second fallback cover missed signals. Device-local sample saves cannot demonstrate cloud sync.
 - Leaflet displays OpenStreetMap tiles. Search uses app data. Arrival directions require confirmation.
 - Owner flows use account_access, request_verification, submit_listing and sync-calendar. Console uses console_rows and moderate. The browser checks opened both dashboards without modifying records.
 - submit_enquiry and guest_trips connect guests to hosts. Check notify-host with a controlled recipient and verified Resend and WhatsApp senders before declaring notifications ready. No external message was sent in this review.
+
+### Mobile and Realtime follow-up
+
+- Apply migration `20261222073000_saved_stay_broadcast.sql` once in each new environment. It is already applied to the StaysNearYou Supabase project. The frontend can be rolled out independently.
+- The production build ran locally with 30 passing automated tests. Browser checks covered Home, Map, property details, Trips, My Listings and Console at 320, 390, 768 and 1440 CSS pixels. The mobile guide sheet closed on a downward drag. The calendar respected blocked dates.
+- Two authenticated SDK sessions verified insert and delete notifications against a temporary listing. The guest could join their own topic and was denied access to the test owner's topic. A separate physical-device test is still needed on the updated frontend.
+- For offline QA, visit a property after the service worker activates. Disconnect, reload the same tab and check the last seen rates. The fallback reads at most six public summaries for up to 24 hours in that tab. Sign-out and clearing recent history clear the snapshot. No signed photo URLs, directions, availability or enquiry records belong in the fallback. Reconnect to refresh.

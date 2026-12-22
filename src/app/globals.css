@@ -744,7 +744,7 @@ dialog::backdrop {
 .sheet {
   padding: 24px;
 }
-.sheet > .line:first-child {
+.sheet > .grip + .line {
   margin-bottom: 18px;
 }
 input,
@@ -1773,7 +1773,7 @@ button:focus-visible,a:focus-visible {outline-offset:3px;outline-color:#ac7c39;}
 .sheet h2,.empty h2,.rail h2,.destGuide h2 {font-size:clamp(24px,2.2vw,34px);}
 .sheet input,.sheet select,.login input {border-color:#c5cfc9;}
 .sheet input:focus,.login input:focus {outline:2px solid var(--accent);outline-offset:1px;}
-.sheet > .line:first-child .round {flex-shrink:0;}
+.sheet > .grip + .line .round {flex-shrink:0;}
 .primary,.outline,.round {transition:background-color .18s,box-shadow .18s;}
 .primary:hover {background:#093d34;}
 .coastCopy > span,.destGuide .line > span,.guideGrid span {
@@ -1846,3 +1846,45 @@ footer {background:#f7f6f1;}
   .guideGrid button {padding:10px;aspect-ratio:.92;}
 }
 .choices button img {width:44px;height:44px;border-radius:12px;}
+
+/* Quiet transitions and touch feedback */
+.grip { display: none; }
+dialog { overscroll-behavior: contain; }
+.photoPending { opacity: 0; }
+.photoReady { opacity: 1; }
+.photoMissing { position:absolute; inset:0; display:grid; place-items:center; color:#34534c; background:#e9eee8; font-size:13px; }
+.loadingStays { margin:28px 0; display:grid; grid-template-columns:repeat(4,1fr); gap:18px; }
+.loadingStays span, .loadingStays div::before, .loadingStays div::after {
+  content:""; display:block; height:12px; width:75%; border-radius:12px; margin:9px 0;
+  background:#e8ebe5;
+}
+.loadingStays div::before {width:100%; height:auto; aspect-ratio:1.15; border-radius:18px}
+.loadingStays div::after {width:48%;height:10px}
+.pic:has(.photoPending), .gallery button:has(.photoPending), .locator:empty,
+.loadingStays span,.loadingStays div::before,.loadingStays div::after {
+  background:linear-gradient(105deg,#e7ebe4 25%,#f6f4eb 48%,#e7ebe4 71%) 100% 0 / 240% 100%;
+}
+@media(max-width:760px) {
+  .grip {display:grid;place-items:center;touch-action:none;height:32px;margin:-16px 0 0;cursor:grab}
+  .grip::after {content:"";width:42px;height:4px;border-radius:4px;background:#bdc8c1}
+  dialog {width:100%;max-width:100%;max-height:92dvh}
+  .loadingStays {grid-template-columns:1fr 1fr;gap:12px}
+  .loadingStays div:nth-child(n+3) {display:none}
+  .sheet .round,.heart {min-height:44px;min-width:44px}
+  .track,.gallery {overscroll-behavior-x:contain}
+}
+@keyframes pageIn {from{opacity:.45}to{opacity:1}}
+@keyframes sheetIn {from{opacity:.4;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes sheen {to{background-position:-100% 0}}
+@media(prefers-reduced-motion:no-preference) {
+  main.wrap,dialog::backdrop {animation:pageIn .2s ease-out}
+  dialog[open] {animation:sheetIn .24s cubic-bezier(.2,.75,.24,1)}
+  dialog:not([data-dragging]) {transition:translate .22s ease-out}
+  .pic img,.gallery img,.viewer img {transition:opacity .26s ease-out,transform .35s ease}
+  .pic:has(.photoPending),.gallery button:has(.photoPending),.locator:empty,
+  .loadingStays span,.loadingStays div::before,.loadingStays div::after {animation:sheen 1.55s linear infinite}
+  :is(.heart,.primary,.round,.outline,.searchBtn):active {scale:.96}
+}
+@media(prefers-reduced-motion:reduce) {
+  .pic img,.gallery img,.guideGrid img,.viewer img {transition:none}
+}

@@ -42,15 +42,27 @@ export async function signPhotos(paths: string[]) {
   ) as Record<string, string>;
 }
 
+// Reuse signed public catalogue URLs across focus refreshes. Never persist them.
+const catalogPhotos = new Map<string, { url: string; expires: number }>();
+
 export async function fetchCatalog(): Promise<Stay[]> {
   const { data, error } = await createClient().rpc("catalog");
   if (error) throw error;
   const listings = data as Stay[];
-  const signed = await signPhotos(listings.flatMap((l) => l.photos ?? []));
+  const paths = new Set(listings.flatMap(l => l.photos ?? []));
+  const now = Date.now();
+  for (const [path, entry] of catalogPhotos) {
+    if (!paths.has(path) || entry.expires <= now) catalogPhotos.delete(path);
+  }
+  const urls = new Map(catalogPhotos);
+  const signed = await signPhotos([...paths].filter(path => !urls.has(path)));
+  for (const [path, url] of Object.entries(signed))
+    urls.set(path, { url, expires: now + 45 * 60_000 });
+  for (const [path, entry] of urls) catalogPhotos.set(path, entry);
   return listings.flatMap((item) => {
     const photos = (item.photos ?? [])
-      .map((path) => signed[path])
-      .filter(Boolean);
+      .map((path) => urls.get(path)?.url)
+      .filter((url): url is string => !!url);
     return photos.length
       ? [
           {

@@ -1,8 +1,10 @@
 const prefix = "staysnearyou-offline-";
-const cacheName = prefix + "v2";
+const cacheName = prefix + "v3";
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(cacheName).then((cache) => cache.add("/offline.html")));
+  event.waitUntil(caches.open(cacheName)
+    .then((cache) => cache.add(new Request("/offline.html", { cache: "reload" })))
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (event) => {

@@ -41,14 +41,23 @@ export function useSaved(userId?: string) {
   const [attempt, retry] = useState(0);
   const current = useRef(0);
   const pending = useRef(new Set<number>());
+  const reconcile = useRef<() => void>(() => {});
   const ready = !!userId && snapshot?.userId === userId;
   const ids = ready ? snapshot.ids : [];
   useEffect(() => {
     const writes = new Set<number>();
     pending.current = writes;
     let active = true;
+    let sequence = 0;
+    let queued = false;
     async function refresh() {
-      if (!userId || writes.size || document.hidden) return;
+      if (!active || !userId || document.hidden) return;
+      if (writes.size) {
+        queued = true;
+        return;
+      }
+      queued = false;
+      const request = ++sequence;
       const version = ++current.current;
       try {
         const { data, error } = await createClient()
@@ -57,21 +66,36 @@ export function useSaved(userId?: string) {
           .eq("user_id", userId)
           .order("saved_at", { ascending: false });
         if (error) throw error;
-        if (active && current.current === version) {
+        if (active && request === sequence && current.current === version) {
           set({ userId, ids: data.map((row) => row.listing_id) });
           warn("");
         }
       } catch {
-        if (active && version === current.current)
+        if (active && request === sequence && version === current.current)
           warn("Couldn’t sync saved stays.");
       }
     }
+    if (!userId) return;
+    reconcile.current = () => {
+      if (queued && !writes.size) void refresh();
+    };
+    const client = createClient();
+    const channel = client.channel("saved:" + userId, {
+      config: { private: true },
+    });
+    channel.on("broadcast", { event: "changed" }, refresh)
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") void refresh();
+      });
     void refresh();
     const timer = window.setInterval(refresh, 30000);
     window.addEventListener("focus", refresh);
+    window.addEventListener("online", refresh);
     document.addEventListener("visibilitychange", refresh);
     return () => {
       active = false;
+      void client.removeChannel(channel);
+      window.removeEventListener("online", refresh);
       window.clearInterval(timer);
       window.removeEventListener("focus", refresh);
       document.removeEventListener("visibilitychange", refresh);
@@ -115,6 +139,7 @@ export function useSaved(userId?: string) {
       return false;
     } finally {
       list.forEach((id) => writes.delete(id));
+      if (writes === pending.current) reconcile.current();
     }
   }
   return {

@@ -32,6 +32,13 @@ export function Sheet({
   title: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const drag = useRef<{ id: number; y: number } | null>(null);
+  function release() {
+    drag.current = null;
+    const el = ref.current!;
+    el.removeAttribute("data-dragging");
+    el.style.removeProperty("translate");
+  }
   useEffect(() => {
     const el = ref.current!;
     el.showModal();
@@ -47,6 +54,28 @@ export function Sheet({
       }}
     >
       <div className="sheet">
+        <div
+          aria-hidden
+          className="grip"
+          onPointerDown={(e) => {
+            if (!e.isPrimary || e.button !== 0) return;
+            e.currentTarget.setPointerCapture(e.pointerId);
+            drag.current = { id: e.pointerId, y: e.clientY };
+            ref.current!.dataset.dragging = "";
+          }}
+          onPointerMove={(e) => {
+            const start = drag.current;
+            if (start?.id === e.pointerId)
+              ref.current!.style.translate = "0 " + Math.max(0, e.clientY - start.y) + "px";
+          }}
+          onPointerUp={(e) => {
+            const start = drag.current;
+            if (start?.id !== e.pointerId) return;
+            release();
+            if (e.clientY - start.y > 88) close();
+          }}
+          onLostPointerCapture={() => { if (drag.current) release(); }}
+        />
         <div className="line">
           <h2>{title}</h2>
           <button aria-label="Close" className="round" onClick={close}>
@@ -205,15 +234,33 @@ export function Photo({
   alt: string;
   large?: boolean;
 }) {
+  const [loaded, setLoaded] = useState<number | string>();
+  const [failed, setFailed] = useState<number | string>();
+  if (failed === id)
+    return <span className="photoMissing" role="img" aria-label={alt}>Photo unavailable</span>;
   return (
     <Image
+      key={id}
+      className={loaded === id ? "photoReady" : "photoPending"}
+      onLoad={() => setLoaded(id)}
+      onError={() => setFailed(id)}
       src={typeof id === "string" ? id : "/stays/" + id + ".jpg"}
       alt={alt}
       fill
-      unoptimized
-      priority={large}
+      unoptimized={typeof id === "string"}
+      sizes={large ? "100vw" : "(max-width: 760px) 76vw, 340px"}
+      loading={large ? "eager" : "lazy"}
+      fetchPriority={large ? "high" : "auto"}
       draggable={false}
     />
+  );
+}
+
+export function LoadingStays() {
+  return (
+    <div className="loadingStays" role="status" aria-label="Loading stays">
+      {[0, 1, 2, 3].map(i => <div key={i} aria-hidden><span /></div>)}
+    </div>
   );
 }
 

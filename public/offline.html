@@ -6,8 +6,12 @@
 <title>Offline | StaysNearYou</title>
 <style>
   body { margin: 0; background: #faf7ee; color: #104b42; font: 1rem system-ui; display: grid; place-items: center; min-height: 100dvh; }
-  main { padding: 2rem; text-align: center; }
-  h1 { font-size: 1.6rem; letter-spacing: -.04em; }
+  main { padding: 2rem 1rem; text-align: center; width:min(90vw,32rem); box-sizing:border-box }
+  h1 { font: 2.4rem Georgia,serif; letter-spacing: -.04em; margin:0 }
+  a { text-decoration:none; color:inherit; display:grid; gap:.4rem; text-align:left; padding:1rem; border-radius:16px; background:white; margin:10px auto }
+  a:focus, a:hover, a[aria-current] {outline:2px solid #508877}
+  small {color:#475e56}
+  #places {margin:24px 0}
   button { background: #104b42; color: white; padding: 0 2rem; min-height: 48px; font: inherit; border: none; border-radius: 2rem; cursor: pointer; }
 </style>
 <main>
@@ -20,6 +24,41 @@
   </svg>
   <h1>You’re offline</h1>
   <p>Check your connection to reopen StaysNearYou.</p>
+  <section id="places" hidden>
+    <h2>Recently viewed</h2>
+    <p>Last seen rates. Reconnect to check availability.</p>
+  </section>
   <button onclick="location.reload()">Try again</button>
 </main>
+<script>
+  const key = "sny-offline-places-v1";
+  const list = document.getElementById("places");
+  try {
+    const data = JSON.parse(sessionStorage.getItem(key));
+    if (data?.expires > Date.now() && location.pathname === "/" && !location.search) {
+      for (const item of data.items.slice(0, 6)) {
+        if (!Number.isSafeInteger(item.id)) continue;
+        const link = document.createElement("a");
+        link.href = "/#stay/" + item.id;
+        const name = document.createElement("strong");
+        name.textContent = item.name;
+        const area = document.createElement("small");
+        area.textContent = [item.area, item.city, item.guests + " guests"].join(" · ");
+        const rate = document.createElement("span");
+        rate.textContent = "KSh " + Number(item.rate || item.monthly).toLocaleString("en-KE") +
+          (item.rate ? " / night" : " / month");
+        link.append(name, area, rate);
+        list.append(link);
+        list.hidden = false;
+      }
+      function highlight() {
+        for (const link of list.querySelectorAll("a"))
+          link.toggleAttribute("aria-current", link.hash === location.hash);
+      }
+      highlight();
+      addEventListener("hashchange", highlight);
+    } else if (data?.expires <= Date.now()) sessionStorage.removeItem(key);
+  } catch { /* The retry button works even if storage is unavailable. */ }
+  addEventListener("online", () => location.reload());
+</script>
 </html>
